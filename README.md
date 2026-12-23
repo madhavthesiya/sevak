@@ -357,6 +357,7 @@ CI runs the backend, web and end-to-end suites on every push, with a formatting 
 | | 3.0.0 | Generated diagrams, architecture decisions, this README |
 | | 3.1.0 | Row-level security |
 | | 3.2.0 | Live on Supabase, Render and Vercel |
+| Dec 2026 | 3.2.1 | Fixes for requests that meet at the same moment: a lost refund, a deadlock and long lock waits |
 
 [Every change, release by release](CHANGELOG.md)
 
