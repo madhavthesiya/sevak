@@ -55,7 +55,7 @@ class DataCorrectnessTest extends IntegrationTest {
                         || sql.toUpperCase().startsWith("WITH"))
                 .toList();
 
-        assertThat(queries).hasSize(4);
+        assertThat(queries).hasSize(5);
         for (String sql : queries) {
             assertThat(jdbc.queryForList(sql)).as(sql).isEmpty();
         }

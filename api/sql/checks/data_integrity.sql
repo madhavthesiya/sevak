@@ -49,3 +49,10 @@ LEFT JOIN LATERAL (
     ORDER BY log_id DESC LIMIT 1
 ) l ON TRUE
 WHERE l.new_status IS DISTINCT FROM b.status;
+
+-- 5. A cancelled booking that was paid has a refund
+SELECT b.booking_id, p.payment_id
+FROM bookings b
+JOIN payments p ON p.booking_id = b.booking_id AND p.status = 'success'
+WHERE b.status = 'cancelled'
+  AND NOT EXISTS (SELECT 1 FROM refunds r WHERE r.payment_id = p.payment_id);

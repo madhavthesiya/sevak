@@ -36,6 +36,9 @@ class ApiConcurrencyTest extends IntegrationTest {
         pool.shutdownNow();
         String mine = "SELECT booking_id FROM bookings WHERE scheduled_start >= '2031-01-01'";
         jdbc.update("DELETE FROM cancellations WHERE booking_id IN (" + mine + ")");
+        jdbc.update("DELETE FROM refunds WHERE payment_id IN (SELECT payment_id FROM payments WHERE booking_id IN ("
+                + mine + "))");
+        jdbc.update("DELETE FROM payments WHERE booking_id IN (" + mine + ")");
         jdbc.update("DELETE FROM bookings WHERE scheduled_start >= '2031-01-01'");
         jdbc.update("DELETE FROM coupons WHERE code = 'LASTONE'");
     }
@@ -54,6 +57,16 @@ class ApiConcurrencyTest extends IntegrationTest {
             request.header("Idempotency-Key", key);
         }
         return mvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    private int postTo(String path, String token, String json) throws Exception {
+        return mvc.perform(post(path)
+                        .header(AUTH, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json))
+                .andReturn()
+                .getResponse()
+                .getStatus();
     }
 
     private List<Integer> race(Callable<Integer> first, Callable<Integer> second) throws Exception {
@@ -138,6 +151,32 @@ class ApiConcurrencyTest extends IntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT used_count FROM coupons WHERE code = 'LASTONE'", Integer.class))
                 .isZero();
+    }
+
+    @Test
+    void payingWhileCancellingNeverLosesTheRefund() throws Exception {
+        String token = customer(1);
+        for (int round = 0; round < ROUNDS; round++) {
+            LocalDate date = FIRST_TUESDAY.plusWeeks(round);
+            assertThat(postBooking(token, body(date, ""), null)).isEqualTo(201);
+            int id = jdbc.queryForObject(
+                    "SELECT MAX(booking_id) FROM bookings WHERE scheduled_start >= '2031-01-01'", Integer.class);
+            String booking = "/api/v1/bookings/" + id;
+
+            List<Integer> results = race(
+                    () -> postTo(booking + "/payments", token, "{\"paymentMethod\":\"UPI\"}"),
+                    () -> postTo(booking + "/cancel", token, "{\"reason\":\"Changed plans\"}"));
+
+            // The cancel always succeeds. The payment is either first, and refunded, or refused.
+            assertThat(results.get(1)).isEqualTo(200);
+            assertThat(results.get(0)).isIn(201, 409);
+            int refunds = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM refunds r JOIN payments p ON p.payment_id = r.payment_id"
+                            + " WHERE p.booking_id = ? AND p.status = 'success'",
+                    Integer.class,
+                    id);
+            assertThat(refunds).as("refunds after pay=%s", results.get(0)).isEqualTo(results.get(0) == 201 ? 1 : 0);
+        }
     }
 
     @Test
