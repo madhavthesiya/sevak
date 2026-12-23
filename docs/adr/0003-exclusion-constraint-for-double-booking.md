@@ -36,6 +36,7 @@ EXCLUDE USING gist (
 - The `WHERE` clause means a cancelled or completed booking frees its slot.
 - A `pending` booking already holds the slot, so two customers can't request the same time while the provider decides. Ignored requests expire after 24 hours, or at the start time if sooner, so they can't block a slot for ever.
 - The create-booking transaction also takes a per-provider advisory lock, so bookings for one provider queue instead of deadlocking. Java never checks for an overlap itself: the constraint rejects the second booking and the API returns `409 slot-taken`.
+- A queued booking keeps its database connection, so a long queue for one provider could leave none for the rest of the API. Requests therefore wait at most 2 seconds for any lock (`lock_timeout`), then get `503 busy` with nothing saved. The limit is above PostgreSQL's 1-second deadlock check, so a deadlock is still detected and retried. It shortens the problem rather than removing it: during those 2 seconds the waiting requests still hold their connections.
 
 ## Consequences
 

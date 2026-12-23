@@ -31,7 +31,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 274 backend tests against a real PostgreSQL. 16 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
+    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 275 backend tests against a real PostgreSQL. 16 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
   </picture>
 </p>
 
@@ -70,7 +70,7 @@ It started as a DBMS course project: a normalised 23-table schema with good SQL 
   <tr>
     <td valign="top">
       <b>Races, tested for real</b><br>
-      Cancel against accept, the last coupon, and a retried request all race in the tests. The tests also found a deadlock between two bookings for one provider, fixed with a per-provider advisory lock. <a href="api/src/test/java/com/sevak/api/ApiConcurrencyTest.java">Tests</a>
+      Cancel against accept, the last coupon, and a retried request all race in the tests. The tests also found a deadlock between two bookings for one provider, fixed with a per-provider advisory lock. A wait longer than 2 seconds gets a <code>503</code> instead of holding up everyone else. <a href="api/src/test/java/com/sevak/api/ApiConcurrencyTest.java">Tests</a>
     </td>
     <td valign="top">
       <b>Measured on a million bookings</b><br>
@@ -326,6 +326,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 | 422 | `coupon-invalid` | Coupon expired, used up, already used by you, or below its minimum |
 | 429 | `rate-limited` | Too many requests; see `Retry-After` |
 | 500 | `internal` | Unexpected error; details only in the server log |
+| 503 | `busy` | Waited 2 seconds for a lock, such as many bookings for one provider at once. Nothing was saved; see `Retry-After` |
 
 </details>
 
@@ -333,7 +334,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 
 | Suite | What it covers | Run it |
 |---|---|---|
-| **Backend**, 274 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
+| **Backend**, 275 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
 | **Web unit**, 31 tests | Money in Indian digit grouping and dates in India time, form validation, and a safe post-login redirect | `cd web && npm test` |
 | **End to end**, 14 journeys | A real browser against the real API: book, accept, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
 | **Schema docs** | Fails if any diagram or schema document no longer matches the database | part of `./mvnw verify` |

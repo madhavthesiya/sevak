@@ -5,6 +5,7 @@ Notable changes to SEVAK, newest first. Each release links to its pull request, 
 ## Unreleased
 
 ### Fixed
+- Many bookings for one provider at once could slow down the whole API: each one waiting for the provider's lock kept a database connection for up to 5 seconds, then failed with a 500. Requests now wait at most 2 seconds for a lock and get `503 busy` with a `Retry-After` header. Nothing is saved, so the same request can be sent again with the same `Idempotency-Key`.
 - Paying for a booking while it was being cancelled could leave it cancelled and paid with no refund. Paying now locks the booking first, as cancelling already did, so the payment is either refunded or refused with 409. A new race test repeats it 15 times, and `data_integrity.sql` checks that every paid, cancelled booking has a refund.
 - Creating a booking while an overlapping one with the same coupon was being cancelled could deadlock, and whichever request PostgreSQL aborted got a 500. Creating, cancelling and declining now run once more after a deadlock, which is safe because the aborted attempt was rolled back.
 - The load test counted every 409 as a slot clash, including reused idempotency keys, so the published figure of 216 can't be relied on and is gone. The script now counts each kind of 409 and uses new keys for each run. Re-run on 1M bookings: 1,226 bookings, 16 slot clashes, 0 overlaps ([details](docs/BENCHMARKS.md#load-test)).
