@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import com.sevak.api.admin.DemoResetService;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,6 +19,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Two people hitting the real API at the same instant. These tests commit, then clean up. */
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -30,6 +32,9 @@ class ApiConcurrencyTest extends IntegrationTest {
 
     @Autowired
     private DemoResetService demoReset;
+
+    @Autowired
+    private TransactionTemplate tx;
 
     @AfterEach
     void cleanUp() {
@@ -176,6 +181,68 @@ class ApiConcurrencyTest extends IntegrationTest {
                     Integer.class,
                     id);
             assertThat(refunds).as("refunds after pay=%s", results.get(0)).isEqualTo(results.get(0) == 201 ? 1 : 0);
+        }
+    }
+
+    // Creating locks the coupon and then waits for an overlapping booking. Cancelling locks the booking and
+    // then its coupon. In the next two tests this thread plays one side, paused halfway, and never gives up,
+    // so PostgreSQL always aborts the API's side of the deadlock.
+
+    @Test
+    void aBookingAbortedByADeadlockIsRetried() throws Exception {
+        int id = bookWithSharedCoupon();
+        String create = body(FIRST_TUESDAY, ",\"couponCode\":\"LASTONE\"");
+        Future<Integer> response = tx.execute(status -> {
+            jdbc.execute("SET LOCAL deadlock_timeout = '30s'");
+            jdbc.update("UPDATE bookings SET status = 'cancelled' WHERE booking_id = ?", id);
+            Future<Integer> request = pool.submit(() -> postBooking(customer(3), create, null));
+            waitUntilBlockedByThisTransaction();
+            jdbc.update("DELETE FROM coupon_redemptions WHERE booking_id = ?", id);
+            jdbc.update("UPDATE coupons SET used_count = used_count - 1 WHERE code = 'LASTONE'");
+            return request;
+        });
+
+        // The first attempt was rolled back, the cancel committed, and the slot is free for the second.
+        assertThat(response.get()).isEqualTo(201);
+        assertThat(couponUses()).isEqualTo(1);
+    }
+
+    @Test
+    void aCancellationAbortedByADeadlockIsRetried() throws Exception {
+        int id = bookWithSharedCoupon();
+        Future<Integer> response = tx.execute(status -> {
+            jdbc.execute("SET LOCAL deadlock_timeout = '30s'");
+            jdbc.update("UPDATE coupons SET used_count = used_count WHERE code = 'LASTONE'");
+            Future<Integer> request = pool.submit(
+                    () -> postTo("/api/v1/bookings/" + id + "/cancel", customer(1), "{\"reason\":\"Changed plans\"}"));
+            waitUntilBlockedByThisTransaction();
+            jdbc.queryForObject("SELECT status FROM bookings WHERE booking_id = ? FOR UPDATE", String.class, id);
+            return request;
+        });
+
+        assertThat(response.get()).isEqualTo(200);
+        assertThat(couponUses()).isZero();
+    }
+
+    private int bookWithSharedCoupon() throws Exception {
+        jdbc.update("INSERT INTO coupons (code, discount_type, discount_value, usage_limit, valid_from, valid_to)"
+                + " VALUES ('LASTONE', 'flat', 10, 5, CURRENT_DATE, CURRENT_DATE + 30)");
+        assertThat(postBooking(customer(1), body(FIRST_TUESDAY, ",\"couponCode\":\"LASTONE\""), null))
+                .isEqualTo(201);
+        return jdbc.queryForObject(
+                "SELECT booking_id FROM bookings WHERE scheduled_start >= '2031-01-01'", Integer.class);
+    }
+
+    private int couponUses() {
+        return jdbc.queryForObject("SELECT used_count FROM coupons WHERE code = 'LASTONE'", Integer.class);
+    }
+
+    private void waitUntilBlockedByThisTransaction() {
+        long giveUp = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+        String blocked =
+                "SELECT COUNT(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))";
+        while (jdbc.queryForObject(blocked, Integer.class) == 0) {
+            assertThat(System.nanoTime()).as("the request never blocked").isLessThan(giveUp);
         }
     }
 

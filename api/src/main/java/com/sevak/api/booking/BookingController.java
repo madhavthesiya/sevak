@@ -13,6 +13,7 @@ import com.sevak.api.booking.dto.PaymentResult;
 import com.sevak.api.booking.dto.QuoteRequest;
 import com.sevak.api.booking.dto.ReviewRequest;
 import com.sevak.api.booking.dto.ReviewResult;
+import com.sevak.api.common.DeadlockRetry;
 import com.sevak.api.common.OpenApiConfig;
 import com.sevak.api.meta.ShowsQuery;
 import io.swagger.v3.oas.annotations.Operation;
@@ -67,7 +68,9 @@ public class BookingController {
                     @RequestHeader(name = "Idempotency-Key", required = false)
                     @Size(max = 100)
                     String idempotencyKey) {
-        BookingCreationService.Outcome outcome = creation.create(CurrentUser.from(jwt), request, idempotencyKey);
+        CurrentUser customer = CurrentUser.from(jwt);
+        BookingCreationService.Outcome outcome =
+                DeadlockRetry.run(() -> creation.create(customer, request, idempotencyKey));
         return ResponseEntity.status(outcome.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .body(outcome.booking());
     }
@@ -79,7 +82,7 @@ public class BookingController {
                     "Customers: until 2 hours before the start. Providers: until the start. A successful payment gets a pending refund.")
     public BookingActionResult cancel(
             @AuthenticationPrincipal Jwt jwt, @PathVariable int id, @Valid @RequestBody CancelRequest request) {
-        return service.cancel(CurrentUser.from(jwt), id, request.reason());
+        return DeadlockRetry.run(() -> service.cancel(CurrentUser.from(jwt), id, request.reason()));
     }
 
     @PostMapping("/{id}/accept")
@@ -91,7 +94,7 @@ public class BookingController {
     @PostMapping("/{id}/decline")
     @Operation(summary = "Decline a booking", description = "Provider only, while it is pending.")
     public BookingActionResult decline(@AuthenticationPrincipal Jwt jwt, @PathVariable int id) {
-        return service.decline(CurrentUser.from(jwt), id);
+        return DeadlockRetry.run(() -> service.decline(CurrentUser.from(jwt), id));
     }
 
     @PostMapping("/{id}/start")
