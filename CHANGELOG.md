@@ -2,7 +2,9 @@
 
 Notable changes to SEVAK, newest first. Each release links to its pull request, where the full details are. Dates are when the GitHub release was published.
 
-## Unreleased
+## [3.2.1] - 2026-12-23: concurrency fixes
+
+Three problems found by auditing the 3.2.0 code, all about requests that meet at the same moment. Details in [#26](https://github.com/madhavthesiya/sevak/pull/26), [#27](https://github.com/madhavthesiya/sevak/pull/27) and [#30](https://github.com/madhavthesiya/sevak/pull/30).
 
 ### Fixed
 - Many bookings for one provider at once could slow down the whole API: each one waiting for the provider's lock kept a database connection for up to 5 seconds, then failed with a 500. Requests now wait at most 2 seconds for a lock and get `503 busy` with a `Retry-After` header. Nothing is saved, so the same request can be sent again with the same `Idempotency-Key`.
@@ -102,6 +104,7 @@ Benchmarks on about 1 million bookings ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 - **Added:** RFC 9457 Problem Details errors, input validation for paging parameters, and `sql/checks/data_integrity.sql`.
 - **Removed:** duplicate indexes and the outdated `V2_improvements.sql`. ([#1](https://github.com/madhavthesiya/sevak/pull/1))
 
+[3.2.1]: https://github.com/madhavthesiya/sevak/releases/tag/v3.2.1
 [3.2.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.2.0
 [3.1.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.1.0
 [3.0.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.0.0
