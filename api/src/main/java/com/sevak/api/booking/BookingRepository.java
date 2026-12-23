@@ -54,6 +54,14 @@ public class BookingRepository {
                 .single();
     }
 
+    /** Locks one booking until this transaction ends, so its status can't change after it is read. */
+    public void lockBooking(int bookingId) {
+        jdbc.sql("SELECT booking_id FROM bookings WHERE booking_id = :id FOR UPDATE")
+                .param("id", bookingId)
+                .query(Integer.class)
+                .optional();
+    }
+
     /** Returns true if this key is new. A concurrent request with the same key waits here. */
     public boolean claimIdempotencyKey(int userId, String key, String requestHash) {
         return jdbc.sql("""

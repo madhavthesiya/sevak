@@ -99,6 +99,8 @@ public class BookingService {
     /** A mock gateway: "simulate" chooses the outcome. The database allows one success per booking. */
     @Transactional
     public PaymentResult pay(CurrentUser customer, int bookingId, PaymentRequest request) {
+        // Without the lock, a cancel in progress could commit after this check and miss the payment's refund.
+        repo.lockBooking(bookingId);
         BookingParties booking = requireCustomer(customer, bookingId);
         if ("cancelled".equals(booking.status())) {
             throw new ConflictException("A cancelled booking can't be paid");
