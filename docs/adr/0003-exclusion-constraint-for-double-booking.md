@@ -40,7 +40,7 @@ EXCLUDE USING gist (
 ## Consequences
 
 - Double booking is impossible however the row is written. `BookingConcurrencyTest.twoCustomersBookingTheSameSlotOnlyOneWins` and `ApiConcurrencyTest.twoCustomersForTheSameSlotOneGetsIt` send real concurrent requests and check that exactly one succeeds.
-- In the k6 load test on 1M bookings, 216 attempts were correctly refused with `409 slot-taken`.
+- In two k6 runs with 50 users on 1M bookings, 1,226 bookings were created, 16 attempts were refused with `409 slot-taken`, and no active bookings overlapped ([details](../BENCHMARKS.md#load-test)).
 - The 1M-row generator had to calculate free slots, because the constraint rejected overlapping rows.
 - The GiST index costs some write time. Benchmark experiment 7 found it isn't what makes the free-slots query fast; its job is correctness.
 

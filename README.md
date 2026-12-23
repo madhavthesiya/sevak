@@ -50,7 +50,7 @@ It started as a DBMS course project: a normalised 23-table schema with good SQL 
   <tr>
     <td width="50%" valign="top">
       <b>Double booking is impossible, not unlikely</b><br>
-      A GiST exclusion constraint refuses two active bookings whose time ranges overlap for one provider. Two simultaneous requests: exactly one wins. Under load, 216 attempts were refused with <code>409 slot-taken</code>. <a href="docs/adr/0003-exclusion-constraint-for-double-booking.md">Why</a>
+      A GiST exclusion constraint refuses two active bookings whose time ranges overlap for one provider. Two simultaneous requests: exactly one wins. With 50 users booking at once in a load test, 1,226 bookings were made and none overlapped. <a href="docs/adr/0003-exclusion-constraint-for-double-booking.md">Why</a>
     </td>
     <td width="50%" valign="top">
       <b>Privacy enforced by the database</b><br>
