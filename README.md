@@ -31,7 +31,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 271 backend tests against a real PostgreSQL. 16 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
+    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 274 backend tests against a real PostgreSQL. 16 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
   </picture>
 </p>
 
@@ -333,7 +333,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 
 | Suite | What it covers | Run it |
 |---|---|---|
-| **Backend**, 271 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
+| **Backend**, 274 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
 | **Web unit**, 31 tests | Money in Indian digit grouping and dates in India time, form validation, and a safe post-login redirect | `cd web && npm test` |
 | **End to end**, 14 journeys | A real browser against the real API: book, accept, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
 | **Schema docs** | Fails if any diagram or schema document no longer matches the database | part of `./mvnw verify` |

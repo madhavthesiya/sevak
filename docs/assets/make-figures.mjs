@@ -31,7 +31,7 @@ const text = (x, y, s, { size = 13, fill, weight = 400, anchor = "start", font =
 // ── 1. Four numbers ─────────────────────────────────────────────────────────────────
 const STATS = [
   { big: "8 ms", lines: ["home page at 1M bookings,", "down from 2,334 ms"] },
-  { big: "271", lines: ["backend tests against a", "real PostgreSQL"] },
+  { big: "274", lines: ["backend tests against a", "real PostgreSQL"] },
   { big: "16", lines: ["tables under row-level", "security, +0.3–0.8 ms a page"] },
   { big: "0", lines: ["double bookings: a constraint", "refuses them, even under load"] },
 ];

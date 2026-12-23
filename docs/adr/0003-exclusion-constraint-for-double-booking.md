@@ -35,7 +35,7 @@ EXCLUDE USING gist (
 - The `btree_gist` extension lets the GiST index handle the plain equality on `provider_id`.
 - The `WHERE` clause means a cancelled or completed booking frees its slot.
 - A `pending` booking already holds the slot, so two customers can't request the same time while the provider decides. Ignored requests expire after 24 hours, or at the start time if sooner, so they can't block a slot for ever.
-- The create-booking transaction also takes a per-provider advisory lock and checks the slot in Java first, for a clear message. If two requests still race, the constraint rejects the second and the API returns `409 slot-taken`.
+- The create-booking transaction also takes a per-provider advisory lock, so bookings for one provider queue instead of deadlocking. Java never checks for an overlap itself: the constraint rejects the second booking and the API returns `409 slot-taken`.
 
 ## Consequences
 

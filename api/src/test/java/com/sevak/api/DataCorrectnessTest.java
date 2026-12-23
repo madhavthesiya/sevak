@@ -152,7 +152,7 @@ class DataCorrectnessTest extends IntegrationTest {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED) // the refresh commits on its own connection
-    void refreshViewsSucceedsWithTheApiKey() throws Exception {
+    void anAdminCanRefreshTheStoredSummaries() throws Exception {
         mvc.perform(post("/api/v1/admin/refresh-views").header(AUTH, admin()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.refreshed").value(true));
