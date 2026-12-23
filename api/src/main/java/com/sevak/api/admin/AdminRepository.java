@@ -80,7 +80,7 @@ public class AdminRepository {
                         ORDER BY count DESC, cmp.status
                         """;
 
-    /** The admin chart reads the stored copy; REVENUE_SQL below is how it is calculated. */
+    /** The admin chart reads the stored copy; REVENUE_SQL above is how it is calculated. */
     public static final String CATEGORY_REVENUE_SQL = """
             SELECT category_name, total_bookings, total_revenue
             FROM mv_category_revenue
@@ -150,13 +150,15 @@ public class AdminRepository {
         this.owner = new JdbcTemplate(owner);
     }
 
-    /** Each payment is split across categories in proportion to item value, so nothing is counted twice. */
     /** The stored summary, refreshed every 15 minutes. */
     public List<CategoryRevenue> findRevenueByCategory() {
         return jdbc.sql(CATEGORY_REVENUE_SQL).query(CategoryRevenue.class).list();
     }
 
-    /** The same numbers calculated from the live tables. Slow on a large database; used by tests. */
+    /**
+     * The same numbers calculated from the live tables. Each payment is split across categories in
+     * proportion to item value, so nothing is counted twice. Slow on a large database; used by tests.
+     */
     public List<CategoryRevenue> computeRevenueByCategory() {
         return jdbc.sql(REVENUE_SQL).query(CategoryRevenue.class).list();
     }
