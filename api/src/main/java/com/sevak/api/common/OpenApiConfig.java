@@ -2,6 +2,7 @@ package com.sevak.api.common;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.media.Content;
@@ -59,12 +60,15 @@ public class OpenApiConfig {
             // Added here because springdoc drops component schemas nothing referenced when it built them.
             api.getComponents().addSchemas(PROBLEM_SCHEMA, problemSchema());
             api.getPaths()
-                    .forEach((path, item) -> item.readOperations().forEach(operation -> {
+                    .forEach((path, item) -> item.readOperationsMap().forEach((method, operation) -> {
                         ApiResponses responses = operation.getResponses();
                         if (path.startsWith("/api/")) {
                             addError(responses, "400", "Invalid input");
                             addError(responses, "429", "Too many requests");
                             addError(responses, "500", "Unexpected error");
+                            if (method != PathItem.HttpMethod.GET) {
+                                addError(responses, "503", "Busy, try again; see Retry-After");
+                            }
                         }
                         if (path.contains("{")) {
                             addError(responses, "404", "Not found");

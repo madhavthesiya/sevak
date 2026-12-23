@@ -4,6 +4,7 @@ import java.net.URI;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -52,6 +53,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail badRequest(IllegalArgumentException ex) {
         return problem(HttpStatus.BAD_REQUEST, "validation-error", ex.getMessage());
+    }
+
+    /** Waiting for a lock took longer than lock_timeout. Nothing was saved, so trying again is safe. */
+    @ExceptionHandler(DataAccessException.class)
+    ResponseEntity<ProblemDetail> databaseError(DataAccessException ex) {
+        if (!PgErrors.LOCK_NOT_AVAILABLE.equals(PgErrors.sqlState(ex))) {
+            return ResponseEntity.internalServerError().body(unexpected(ex));
+        }
+        log.warn("Gave up waiting for a database lock");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(HttpHeaders.RETRY_AFTER, "1")
+                .body(problem(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "busy",
+                        "We're handling a lot of requests for this right now. Please try again in a moment."));
     }
 
     @ExceptionHandler(Exception.class)

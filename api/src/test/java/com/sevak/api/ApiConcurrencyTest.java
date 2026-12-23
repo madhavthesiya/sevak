@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,6 +56,10 @@ class ApiConcurrencyTest extends IntegrationTest {
     }
 
     private int postBooking(String token, String json, String key) throws Exception {
+        return bookingResponse(token, json, key).getStatus();
+    }
+
+    private MockHttpServletResponse bookingResponse(String token, String json, String key) throws Exception {
         var request = post("/api/v1/bookings")
                 .header(AUTH, token)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -61,7 +67,7 @@ class ApiConcurrencyTest extends IntegrationTest {
         if (key != null) {
             request.header("Idempotency-Key", key);
         }
-        return mvc.perform(request).andReturn().getResponse().getStatus();
+        return mvc.perform(request).andReturn().getResponse();
     }
 
     private int postTo(String path, String token, String json) throws Exception {
@@ -244,6 +250,29 @@ class ApiConcurrencyTest extends IntegrationTest {
         while (jdbc.queryForObject(blocked, Integer.class) == 0) {
             assertThat(System.nanoTime()).as("the request never blocked").isLessThan(giveUp);
         }
+    }
+
+    // The holder stands in for a slow booking. Each waiting request keeps a database connection, so without
+    // a limit a few of them would leave none for the rest of the API.
+    @Test
+    void aBookingThatWaitsTooLongIsRefusedAndCanBeRetried() throws Exception {
+        String token = customer(1);
+        String json = body(FIRST_TUESDAY, "");
+        MockHttpServletResponse refused = tx.execute(status -> {
+            jdbc.execute("SELECT pg_advisory_xact_lock(7340, 1)");
+            try {
+                return pool.submit(() -> bookingResponse(token, json, "busy")).get();
+            } catch (InterruptedException | ExecutionException ex) {
+                throw new IllegalStateException(ex);
+            }
+        });
+
+        assertThat(refused.getStatus()).isEqualTo(503);
+        assertThat(refused.getContentAsString()).contains("urn:sevak:error:busy");
+        assertThat(refused.getHeader("Retry-After")).isEqualTo("1");
+        assertThat(bookingCount()).isZero();
+
+        assertThat(postBooking(token, json, "busy")).isEqualTo(201);
     }
 
     @Test
