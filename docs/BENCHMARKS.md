@@ -332,13 +332,15 @@ The "Show the SQL" drawer shows these numbers next to each query. They come from
 
 **Choosing the pool size.** HikariCP's own metrics showed where the time went. With 10 connections, a request waited **209 ms** on average to get a connection, then held it for 54 ms. So the pool was the queue, not the queries, which take a few milliseconds. Doubling the pool didn't help: each connection was then held for 125 ms instead of 54, and throughput fell to 158 requests a second. k6, the API and PostgreSQL were all running on one laptop, so more connections only meant more queries competing for the same CPUs. I kept the default of 10. On a real server, with the database on its own machine, I'd measure again.
 
-**Bookings under load.** In the pool-10 run, 1,115 bookings were created, and 216 attempts were correctly refused with `409 slot-taken` because another user had just booked the same time.
+**Bookings under load.** On 23 Dec 2026 the script ran twice in a row on a fresh copy of the dataset. The two runs created **1,226 bookings**, and the exclusion constraint refused 16 attempts with `409 slot-taken` because another user had just booked the same time. A query afterwards found **no overlapping active bookings**. The laptop was in use, so only the counts are reported, not the timings.
+
+**A correction.** This page used to say that 216 attempts in the pool-10 run were refused as `slot-taken`. The script counted every 409, and it reused the same `Idempotency-Key` values on every run, so a second run on the same database also got `409 idempotency-conflict`. The old script, re-run twice in a row, counted 184 in its second run, of which only 26 were slot clashes. The script now uses new keys for each run and counts each kind of 409 separately. The timings above aren't affected.
 
 **Errors.** 19 of 23,186 requests failed. Each user logs at most three failures, and all 13 that were logged were `422 This provider does not work in that area`. That's correct behaviour caused by the dataset: the 6 demo providers only cover the original 10 areas, and the generated customers live in the newer ones. It points to a real product gap, though: search filters by city, so it can list providers who don't serve the customer's area.
 
 **What missed its target.** Search's p95 under load was 594 ms, against a 500 ms target. Its query takes 2.4 ms, so the time is spent waiting for a connection and the CPU on a shared laptop, not in the database.
 
-Raw output: [`load-test-output-pool10.txt`](benchmarks/load-test-output-pool10.txt), [`load-test-output-pool20.txt`](benchmarks/load-test-output-pool20.txt).
+Raw output: [`load-test-output-pool10.txt`](benchmarks/load-test-output-pool10.txt), [`load-test-output-pool20.txt`](benchmarks/load-test-output-pool20.txt). Clash counts: [run 1](benchmarks/load-test-clashes-run1.json), [run 2](benchmarks/load-test-clashes-run2.json).
 
 ## What I learned
 
@@ -355,4 +357,4 @@ Raw output: [`load-test-output-pool10.txt`](benchmarks/load-test-output-pool10.t
 - Warm cache. Each query runs once before it is measured, so these are steady-state numbers, not first-request numbers.
 - EXPLAIN ANALYZE adds a little overhead of its own, the same for both sides of each comparison.
 - The data is generated. It is shaped like real use, but real data would have its own skew.
-- The load test is from Phase 6 and was not repeated with row-level security on. Experiment 9 shows the cost per query; under load, that cost adds to the time each request holds a connection.
+- The load test's timings are from Phase 6 and were not repeated with row-level security on. Experiment 9 shows the cost per query; under load, that cost adds to the time each request holds a connection.

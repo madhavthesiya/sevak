@@ -14,6 +14,13 @@ const SERVICES = ["clean", "repair", "paint", "fan", "pipe", "wiring", "tutoring
 
 const bookingsCreated = new Counter("bookings_created");
 const slotTaken = new Counter("bookings_slot_taken");
+const otherConflict = new Counter("bookings_other_conflict");
+
+// Makes this run's retry keys unique. Without it, a second run on the same database would reuse the
+// first run's keys for different bookings, and get 409 idempotency-conflict instead of a booking.
+export function setup() {
+  return { runId: Date.now().toString(36) };
+}
 
 export const options = {
   scenarios: { journey: { executor: "constant-vus", vus: 50, duration: "2m" } },
@@ -59,7 +66,7 @@ function indiaToday() {
   return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
-export default function () {
+export default function ({ runId }) {
   if (!session) session = signIn();
   const { headers, home } = session;
 
@@ -92,10 +99,13 @@ export default function () {
       scheduledStart: free[0].start,
       items: [{ serviceId: offer.serviceId, quantity: 1 }],
     }),
-    { headers: { ...headers, "Idempotency-Key": `k6-${__VU}-${__ITER}` }, tags: { name: "book" } },
+    { headers: { ...headers, "Idempotency-Key": `k6-${runId}-${__VU}-${__ITER}` }, tags: { name: "book" } },
   );
-  check(res, { "booked or slot taken": (r) => r.status === 201 || r.status === 409 });
+  // A 409 has more than one cause, so read its type; only slot-taken is a clash over a time.
+  const clashed = res.status === 409 && res.json("type") === "urn:sevak:error:slot-taken";
+  check(res, { "booked or slot taken": (r) => r.status === 201 || clashed });
   report(res, "book");
   if (res.status === 201) bookingsCreated.add(1);
-  if (res.status === 409) slotTaken.add(1);
+  if (clashed) slotTaken.add(1);
+  else if (res.status === 409) otherConflict.add(1);
 }
