@@ -74,6 +74,33 @@ test("a coupon changes the live bill, and a bad one explains itself", async ({ p
   await expect(page.getByTestId("total")).toHaveText("₹1,125.00");
 });
 
+test("search shows the price the booking page charges", async ({ page }) => {
+  await demoLogin(page, "customer");
+  await expect(page).toHaveURL(/\/bookings$/);
+  await page.goto("/search?service=Fan");
+  const result = page.getByRole("listitem").filter({ hasText: "Ravi Kumar" });
+  await expect(result).toContainText("from ₹200.00");
+
+  await result.getByRole("link", { name: "Book Fan Installation with Ravi Kumar" }).click();
+  await expect(page.getByTestId("total")).toHaveText("₹200.00");
+});
+
+test("a new page opens at the top, and Back returns to the old position", async ({ page }) => {
+  await page.goto("/");
+  const link = page.locator('main a[href^="/search?service="]').last();
+  await link.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(before).toBeGreaterThan(0);
+
+  await link.click();
+  await expect(page).toHaveURL(/\/search\?service=/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(before);
+});
+
 test("overlapping working hours get a friendly message", async ({ page }) => {
   await demoLogin(page, "provider");
   await page.getByRole("link", { name: "Hours & services" }).click();

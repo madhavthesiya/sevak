@@ -1356,6 +1356,7 @@ export interface components {
             serviceName?: string;
             basePrice?: number;
             price?: number;
+            fromPrice?: number;
             avgRating?: number;
             /** Format: int32 */
             reviewCount?: number;

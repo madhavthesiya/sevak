@@ -190,10 +190,16 @@ class DataCorrectnessTest extends IntegrationTest {
     }
 
     @Test
-    void searchShowsTheProvidersOwnPrice() throws Exception {
+    void searchShowsThePriceTheCustomerWillPay() throws Exception {
+        // Fan Installation has options (Standard 200, Premium 350), and an option's price replaces the provider's.
         mvc.perform(get("/api/v1/providers?service=fan"))
                 .andExpect(jsonPath("$.data[0].basePrice").value(200.00))
-                .andExpect(jsonPath("$.data[0].price").value(220.00));
+                .andExpect(jsonPath("$.data[0].price").value(220.00))
+                .andExpect(jsonPath("$.data[0].fromPrice").value(200.00));
+        // Full House Wiring has none, so the provider's own price is the one charged.
+        mvc.perform(get("/api/v1/providers?service=wiring"))
+                .andExpect(jsonPath("$.data[0].price").value(2600.00))
+                .andExpect(jsonPath("$.data[0].fromPrice").isEmpty());
     }
 
     @Test

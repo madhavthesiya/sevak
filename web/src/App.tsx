@@ -1,5 +1,5 @@
-import { lazy, Suspense, type ReactNode } from "react";
-import { Navigate, Route, Routes } from "react-router";
+import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigationType } from "react-router";
 import { RequireRole, type Role } from "@/auth/session";
 import { AppShell } from "@/components/AppShell";
 import { RowSkeletons } from "@/components/common";
@@ -39,7 +39,19 @@ function Screen({ children, role }: { children: ReactNode; role?: Role }) {
   return role ? <RequireRole role={role}>{page}</RequireRole> : page;
 }
 
+/** A new page opens at the top. Back, forward and reload keep the position the browser restores. */
+function useScrollToTop() {
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
+  useLayoutEffect(() => {
+    if (navigation !== "POP") window.scrollTo(0, 0);
+    // Only a new path is a new page: changing a search filter must not move the list.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]);
+}
+
 export default function App() {
+  useScrollToTop();
   return (
     <Routes>
       <Route element={<AppShell />}>

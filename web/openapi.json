@@ -5914,6 +5914,9 @@
           "price": {
             "type": "number"
           },
+          "fromPrice": {
+            "type": "number"
+          },
           "avgRating": {
             "type": "number"
           },
