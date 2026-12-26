@@ -35,6 +35,11 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/qXNYFiKca90"><img alt="Two customers press Confirm for the same electrician at the same hour. Neha is booked, and Rohan is told the time has just been taken." src="docs/demo/sevak-demo.gif" width="100%"></a><br>
+  <a href="https://youtu.be/qXNYFiKca90"><b>▶ Watch the 71-second demo</b></a> &nbsp;·&nbsp; <a href="https://youtu.be/kWZI54NUgEs">2-minute version</a>
+</p>
+
 It started as a DBMS course project: a normalised 23-table schema with good SQL and no safety net. Auditing it like a production system found revenue counted twice, seed data that contradicted itself, no login and a dead demo. It was rebuilt in ten phases: the database now refuses double bookings, illegal status changes and drifting totals, keeps each user's rows private, and was benchmarked on a million bookings.
 
 | Booking with a live price | The SQL behind every screen | Admin revenue |
