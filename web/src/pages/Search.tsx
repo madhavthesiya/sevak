@@ -46,7 +46,10 @@ function ResultRow({ offer }: { offer: Offering }) {
         </div>
       </div>
       <div className="flex items-center justify-between gap-4 sm:grid sm:justify-items-end">
-        <span className="figures text-lg font-semibold">{formatMoney(offer.price)}</span>
+        {/* With options (Standard, Premium), the option's price is charged, not the provider's own. */}
+        <span className="figures text-lg font-semibold">
+          {offer.fromPrice != null ? `from ${formatMoney(offer.fromPrice)}` : formatMoney(offer.price)}
+        </span>
         <Button asChild>
           <Link to={book} aria-label={`Book ${offer.serviceName} with ${offer.providerName}`}>
             Book

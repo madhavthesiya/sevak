@@ -2,6 +2,12 @@
 
 Notable changes to SEVAK, newest first. Each release links to its pull request, where the full details are. Dates are when the GitHub release was published.
 
+## Unreleased
+
+### Fixed
+- Search showed a provider's own price even for services with options, where the option's price is the one charged: Ravi Kumar's Fan Installation was listed at ₹220 but booked at ₹200. Search now shows the cheapest option as "from ₹200.00". `GET /api/v1/providers` returns it as `fromPrice`, which is null for a service without options.
+- A new page kept the scroll position of the page before it, so a confirmed booking could open part-way down. New pages now open at the top, and Back still returns to where you were.
+
 ## [3.2.1] - 2026-12-23: concurrency fixes
 
 Three problems found by auditing the 3.2.0 code, all about requests that meet at the same moment. Details in [#26](https://github.com/madhavthesiya/sevak/pull/26), [#27](https://github.com/madhavthesiya/sevak/pull/27) and [#30](https://github.com/madhavthesiya/sevak/pull/30).

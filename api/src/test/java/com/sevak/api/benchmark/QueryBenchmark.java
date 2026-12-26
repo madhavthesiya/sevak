@@ -326,6 +326,7 @@ class QueryBenchmark {
         Map<String, Object> all = params("service", null, "city", null, "day", null, "limit", 100_000, "offset", 0);
         List<Map<String, Object>> oldSearch = rows(OldQueries.SEARCH, all);
         List<Map<String, Object>> newSearch = rows(ProviderRepository.SEARCH_SQL, all);
+        newSearch.forEach(row -> row.remove("from_price")); // Added after the rewrite, so the old query lacks it.
         assertThat(newSearch)
                 .as("search returns the same offerings in the same order")
                 .isEqualTo(oldSearch);

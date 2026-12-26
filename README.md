@@ -336,7 +336,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 |---|---|---|
 | **Backend**, 275 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
 | **Web unit**, 31 tests | Money in Indian digit grouping and dates in India time, form validation, and a safe post-login redirect | `cd web && npm test` |
-| **End to end**, 14 journeys | A real browser against the real API: book, accept, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
+| **End to end**, 16 journeys | A real browser against the real API: book, accept, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
 | **Schema docs** | Fails if any diagram or schema document no longer matches the database | part of `./mvnw verify` |
 | **Production smoke test**, 23 checks | The live site end to end: health, demo logins, a booking from request to review, admin pages, 401/403/404, CORS | `node scripts/smoke-test.mjs <api> <web>` |
 | **Benchmarks** | Ten experiments on 1M bookings | [BENCHMARKS.md](docs/BENCHMARKS.md) |

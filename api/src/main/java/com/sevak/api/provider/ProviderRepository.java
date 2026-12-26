@@ -48,8 +48,9 @@ public class ProviderRepository {
      */
     public static final String SEARCH_SQL = """
             SELECT sp.provider_id, u.full_name AS provider_name, ci.city_name, s.service_id,
-                   s.service_name, s.base_price, ps.price, sp.avg_rating, sp.review_count,
-                   sp.experience_years
+                   s.service_name, s.base_price, ps.price,
+                   (SELECT MIN(sv.price) FROM service_variants sv WHERE sv.service_id = ps.service_id) AS from_price,
+                   sp.avg_rating, sp.review_count, sp.experience_years
             """
             + FROM_OFFERINGS.replaceFirst(
                     "WHERE", "LEFT JOIN mv_provider_leaderboard lb ON lb.provider_id = sp.provider_id\nWHERE")
