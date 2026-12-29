@@ -25,8 +25,8 @@ def test_it_answers_with_the_customers_own_data(agent, db, aarav):
     answer = ask(agent(model), aarav, "When is my fan booking?").json()
 
     assert answer["messages"] == [
-        {"from": "customer", "text": "When is my fan booking?"},
-        {"from": "assistant", "text": "Tuesday at 10."},
+        {"from": "customer", "text": "When is my fan booking?", "actions": []},
+        {"from": "assistant", "text": "Tuesday at 10.", "actions": []},
     ]
     result = model.last_tool_result()
     assert result["start"].endswith("10:00") and result["start"].startswith("Tue")

@@ -4,8 +4,10 @@ import logging
 from uuid import UUID
 
 from sevak_agent import loop, prompt
+from sevak_agent.actions import Actions, view
 from sevak_agent.config import Settings
 from sevak_agent.model import Model, ModelBusy
+from sevak_agent.proposals import PROPOSAL_TOOLS
 from sevak_agent.sevak import CustomerApi, SevakApi
 from sevak_agent.store import AlreadyAnswering, Conversation, Store
 from sevak_agent.tools import READ_TOOLS, Toolbox, Turn, open_bookings, short_address
@@ -46,7 +48,8 @@ class ChatService:
         self._store = store
         self._sevak = sevak
         self._model = model
-        self._toolbox = Toolbox(READ_TOOLS)
+        self._toolbox = Toolbox([*READ_TOOLS, *PROPOSAL_TOOLS])
+        self._actions = Actions(store)
 
     def customer(self, token: str) -> tuple[CustomerApi, dict]:
         """Asks the API who this token belongs to, so the agent never needs the key that signs tokens."""
@@ -57,8 +60,22 @@ class ChatService:
         return api, me
 
     def read(self, token: str, conversation_id: UUID) -> dict:
-        _, me = self.customer(token)
+        api, me = self.customer(token)
+        self._actions.settle(api, me["userId"], conversation_id)
         return self._view(self._load(me["userId"], conversation_id))
+
+    def confirm(self, token: str, action_id: UUID) -> dict:
+        api, me = self.customer(token)
+        return self._after(me["userId"], self._actions.confirm(api, me["userId"], action_id))
+
+    def dismiss(self, token: str, action_id: UUID) -> dict:
+        _, me = self.customer(token)
+        return self._after(me["userId"], self._actions.dismiss(me["userId"], action_id))
+
+    def _after(self, user_id: int, conversation_id: UUID | None) -> dict:
+        if conversation_id is None:
+            raise not_found()
+        return self._view(self._load(user_id, conversation_id))
 
     def send(self, token: str, conversation_id: UUID | None, text: str) -> dict:
         api, me = self.customer(token)
@@ -107,7 +124,9 @@ class ChatService:
         if turn.handover_reason:
             added.append({"role": "assistant", "content": HANDED_OVER})
         try:
-            self._store.save_turn(user_id, conversation, added, turn.handover_reason)
+            self._store.save_turn(
+                user_id, conversation, added, list(turn.proposals.values()), turn.handover_reason
+            )
         except AlreadyAnswering as error:
             raise ChatProblem(
                 409, "already-answering", "I'm still answering your last message. Please wait a moment."
@@ -133,13 +152,17 @@ class ChatService:
 
     @staticmethod
     def _view(conversation: Conversation) -> dict:
-        """What the customer may see: what they wrote and what the assistant answered, nothing in between."""
+        """What the customer may see: what they wrote, what the assistant answered, and the cards."""
         who = {"user": "customer", "assistant": "assistant"}
         return {
             "conversationId": str(conversation.conversation_id),
             "messages": [
-                {"from": who[message["role"]], "text": message["content"]}
-                for message in conversation.messages
+                {
+                    "from": who[message["role"]],
+                    "text": message["content"],
+                    "actions": [view(a) for a in conversation.actions if a.position == position],
+                }
+                for position, message in enumerate(conversation.messages)
                 if message["role"] in who and message.get("content") and not message.get("tool_calls")
             ],
             "handedOver": conversation.handed_over_at is not None,
