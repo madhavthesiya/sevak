@@ -2,7 +2,7 @@
 
 import time
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -62,6 +62,7 @@ class ChatCompletionsModel:
             raise ValueError(f"Unknown model {name!r}: use groq:<model> or gemini:<model>")
         self.name = name
         self._model = model
+        self._checks_arguments = service == "groq"
         self._extra = {"reasoning_effort": "low"} if "gpt-oss" in model or service == "gemini" else {}
         self._http = httpx.Client(
             base_url=SERVICES[service],
@@ -73,7 +74,7 @@ class ChatCompletionsModel:
         body = {
             "model": self._model,
             "messages": one_system_message(messages),
-            "tools": tools,
+            "tools": allow_null(tools) if self._checks_arguments else tools,
             "temperature": 0,
             "max_tokens": 1200,
             **self._extra,
@@ -96,7 +97,8 @@ class ChatCompletionsModel:
             unusable = response.status_code == 400 and "tool_use_failed" in response.text
             if response.status_code != 429 and response.status_code < 500 and not unusable:
                 raise ModelBusy(f"HTTP {response.status_code}")
-            wait = _next_wait(wait, response.headers.get("retry-after"), f"HTTP {response.status_code}")
+            reason = "wrote an unusable tool call" if unusable else f"HTTP {response.status_code}"
+            wait = _next_wait(wait, response.headers.get("retry-after"), reason)
 
 
 def one_system_message(messages: list[dict]) -> list[dict]:
@@ -116,6 +118,21 @@ def one_system_message(messages: list[dict]) -> list[dict]:
             said += message["role"] == "user"
             chat.append(message)
     return [{"role": "system", "content": "\n\n".join(system)}, *chat] if system else chat
+
+
+def allow_null(schema: Any) -> Any:
+    """Marks every optional argument as nullable. gpt-oss writes null for what it leaves out, and Groq checks
+    its arguments against the schema and refuses the whole answer, every time it is asked again."""
+    if isinstance(schema, list):
+        return [allow_null(part) for part in schema]
+    if not isinstance(schema, dict):
+        return schema
+    changed = {name: allow_null(part) for name, part in schema.items()}
+    if isinstance(schema.get("properties"), dict):
+        for name, part in changed["properties"].items():
+            if name not in schema.get("required", ()) and isinstance(part.get("type"), str):
+                changed["properties"][name] = part | {"type": [part["type"], "null"]}
+    return changed
 
 
 def _next_wait(previous: float, retry_after: str | None, reason: str) -> float:

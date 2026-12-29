@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from sevak_agent.config import Settings
-from sevak_agent.model import ChatCompletionsModel, ModelBusy, one_system_message
+from sevak_agent.model import ChatCompletionsModel, ModelBusy, allow_null, one_system_message
 
 ANSWER = {
     "choices": [
@@ -65,6 +65,24 @@ def test_sends_one_system_message_because_gemini_drops_all_but_the_last():
         card,
         thanks,
     ]
+
+
+def test_groq_may_send_null_for_optional_arguments_only():
+    line = {
+        "type": "object",
+        "properties": {"id": {"type": "integer"}, "n": {"type": "integer"}},
+        "required": ["id"],
+    }
+    given = {
+        "type": "object",
+        "properties": {"coupon": {"type": "string"}, "items": {"type": "array", "items": line}},
+        "required": ["items"],
+    }
+    sent = allow_null([{"function": {"parameters": given}}])[0]["function"]["parameters"]["properties"]
+    assert sent["coupon"] == {"type": ["string", "null"]}
+    assert sent["items"]["type"] == "array"
+    assert sent["items"]["items"]["properties"] == {"id": {"type": "integer"}, "n": {"type": ["integer", "null"]}}
+    assert given["properties"]["coupon"] == {"type": "string"}
 
 
 def test_waits_as_long_as_the_service_asks(no_waiting: list[float]):
