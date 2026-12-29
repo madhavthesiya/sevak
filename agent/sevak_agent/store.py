@@ -38,13 +38,15 @@ class Action:
     expires_at: datetime
     executing_since: datetime | None
     message: str | None
+    given_up: bool  # No answer, and too late to find out by sending it again
 
 
 # A proposal nobody pressed in time is expired, whether or not anyone has written that down yet.
 ACTION_COLUMNS = (
     "action_id, conversation_id, position, kind, arguments, card, expires_at, executing_since,"
     " result->>'message' AS message,"
-    " CASE WHEN state = 'proposed' AND expires_at <= now() THEN 'expired' ELSE state END AS state"
+    " CASE WHEN state = 'proposed' AND expires_at <= now() THEN 'expired' ELSE state END AS state,"
+    f" state = 'unknown' AND expires_at <= now() - interval '{SETTLE_MINUTES} minutes' AS given_up"
 )
 
 
@@ -213,17 +215,22 @@ class Store:
                 event = f"SEVAK event: the customer pressed {action.card['button']}. {message}"
                 _append(db, action.conversation_id, len(newer), [{"role": "system", "content": event}])
 
-    def dismiss(self, user_id: int, action_id: UUID) -> None:
+    def dismiss(self, user_id: int, action_id: UUID) -> UUID | None:
+        """Returns the conversation, or None if this customer has no such proposal."""
+        chat = self.conversation_of(user_id, action_id)
+        if chat is None:
+            return None
         with self.for_customer(user_id) as db:
+            newer = _lock(db, chat, 0)  # The chat before the card, as in save_turn, so the two can't deadlock.
             row = db.execute(
                 "UPDATE agent.proposed_actions SET state = 'dismissed'"
-                " WHERE action_id = %s AND state = 'proposed' RETURNING conversation_id, card",
+                " WHERE action_id = %s AND state = 'proposed' RETURNING card",
                 (action_id,),
             ).fetchone()
             if row:
-                newer = _lock(db, row["conversation_id"], 0)
                 event = f"SEVAK event: the customer closed the card {row['card']['title']!r}. Nothing was changed."
-                _append(db, row["conversation_id"], len(newer), [{"role": "system", "content": event}])
+                _append(db, chat, len(newer), [{"role": "system", "content": event}])
+        return chat
 
     def conversation_of(self, user_id: int, action_id: UUID) -> UUID | None:
         with self.for_customer(user_id) as db:

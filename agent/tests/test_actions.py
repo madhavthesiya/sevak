@@ -265,13 +265,25 @@ def test_ten_reads_at_once_settle_it_once(agent, db, aarav, booking):
     assert state_of(db, booking) == ("confirmed", "15:00", 1)
 
 
+def test_the_next_message_settles_it_first(agent, db, aarav, booking):
+    model = ScriptedModel(move(booking), CARD, say("Yes, it did"))
+    client = agent(model, Faulty(reply_lost))
+    card = propose(client, aarav)
+    assert confirm(client, aarav, card)["settling"]
+    age(db, 3)
+    client.post("/chat", headers=aarav, json={"message": "Did it work?", "conversationId": card["chat"]})
+    assert "is now on" in model.seen[-1][-2]["content"]
+
+
 def test_an_old_unanswered_request_is_never_sent_again(agent, db, aarav, booking):
     client = agent(ScriptedModel(cancel(booking), CARD), Faulty(never_arrives))
     card = propose(client, aarav)
     confirm(client, aarav, card)
     db.execute("UPDATE agent.proposed_actions SET expires_at = now() - interval '16 minutes'")
     age(db, 1200)
-    assert read(client, aarav, card)["state"] == "unknown"
+    left = read(client, aarav, card)
+    assert left["state"] == "unknown" and not left["settling"]
+    assert "look at My bookings" in left["message"]
     assert state_of(db, booking)[0] == "confirmed"
 
 

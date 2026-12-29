@@ -90,6 +90,8 @@ class ChatService:
             addresses = [short_address(row) for row in api.addresses()]
             context = prompt.context(me["fullName"], open_bookings(api), addresses)
             conversation_id = self._store.start(user_id, self._model.name, prompt.VERSION, context)
+        else:
+            self._actions.settle(api, user_id, conversation_id)  # So the model knows how they ended.
         conversation = self._load(user_id, conversation_id)
         self._refuse_if_over(user_id, conversation)
 

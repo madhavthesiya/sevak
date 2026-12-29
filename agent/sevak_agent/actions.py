@@ -28,6 +28,7 @@ from sevak_agent.store import Action, Store
 log = logging.getLogger("sevak_agent")
 
 BUSY_TRIES = 3
+GIVEN_UP = "SEVAK didn't answer. Please look at My bookings to see whether this went through."
 
 
 @dataclass(frozen=True)
@@ -79,8 +80,7 @@ class Actions:
         return self._store.conversation_of(user_id, action_id)
 
     def dismiss(self, user_id: int, action_id: UUID) -> UUID | None:
-        self._store.dismiss(user_id, action_id)
-        return self._store.conversation_of(user_id, action_id)
+        return self._store.dismiss(user_id, action_id)
 
     def settle(self, api: CustomerApi, user_id: int, conversation_id: UUID) -> None:
         """Finds out how unfinished actions ended, and finishes the ones that never started."""
@@ -113,11 +113,13 @@ class Actions:
 
 
 def view(action: Action) -> dict[str, Any]:
+    """What the customer's screen needs. "settling" means: ask again shortly."""
     return {
         "id": str(action.action_id),
         "kind": action.kind,
         "state": action.state,
         "card": action.card,
         "expiresAt": action.expires_at.isoformat(),
-        "message": action.message,
+        "settling": action.state in ("executing", "unknown") and not action.given_up,
+        "message": GIVEN_UP if action.given_up else action.message,
     }
