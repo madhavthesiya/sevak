@@ -13,4 +13,5 @@ public record JobSummary(
         String street,
         String areaName,
         String paymentStatus,
-        String services) {}
+        String services,
+        OffsetDateTime movedFrom) {}

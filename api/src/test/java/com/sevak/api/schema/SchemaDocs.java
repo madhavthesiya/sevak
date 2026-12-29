@@ -59,6 +59,7 @@ final class SchemaDocs {
                             "booking_items",
                             "booking_status_log",
                             "booking_status_transitions",
+                            "booking_reschedules",
                             "coupons",
                             "coupon_redemptions",
                             "idempotency_keys",

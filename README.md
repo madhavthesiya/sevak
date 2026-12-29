@@ -31,7 +31,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/stats-dark.svg">
-    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 275 backend tests against a real PostgreSQL. 16 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
+    <img alt="8 ms for the home page at 1M bookings, down from 2,334 ms. 298 backend tests against a real PostgreSQL. 17 tables under row-level security, at 0.3 to 0.8 ms a page. 0 double bookings: a constraint refuses them, even under load." src="docs/assets/stats-light.svg" width="100%">
   </picture>
 </p>
 
@@ -59,7 +59,7 @@ It started as a DBMS course project: a normalised 23-table schema with good SQL 
     </td>
     <td width="50%" valign="top">
       <b>Privacy enforced by the database</b><br>
-      Requests run as <code>sevak_app</code> under row-level security on 16 tables, so a query that forgets its <code>WHERE customer_id = ...</code> returns nothing, not someone else's rows. The API won't start if its login could skip the policies. <a href="docs/adr/0008-row-level-security.md">How</a>
+      Requests run as <code>sevak_app</code> under row-level security on 17 tables, so a query that forgets its <code>WHERE customer_id = ...</code> returns nothing, not someone else's rows. The API won't start if its login could skip the policies. <a href="docs/adr/0008-row-level-security.md">How</a>
     </td>
   </tr>
   <tr>
@@ -165,7 +165,7 @@ Median of three `EXPLAIN (ANALYZE, BUFFERS)` runs after a warm-up, on one laptop
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/architecture-dark.svg">
-  <img alt="The React web app on Vercel calls the Spring Boot API on Render over HTTPS with a JWT. The API reaches PostgreSQL on Supabase as sevak_app, under row-level security; Flyway and two maintenance jobs connect as the owner, which has BYPASSRLS. The database holds row-level security on 16 tables, an exclusion constraint, status rules as data, a deferred subtotal check, materialized views and narrow SECURITY DEFINER functions." src="docs/assets/architecture-light.svg" width="100%">
+  <img alt="The React web app on Vercel calls the Spring Boot API on Render over HTTPS with a JWT. The API reaches PostgreSQL on Supabase as sevak_app, under row-level security; Flyway and two maintenance jobs connect as the owner, which has BYPASSRLS. The database holds row-level security on 17 tables, an exclusion constraint, status rules as data, a deferred subtotal check, materialized views and narrow SECURITY DEFINER functions." src="docs/assets/architecture-light.svg" width="100%">
 </picture>
 
 The API writes its own SQL with `JdbcClient`, so the SQL drawer shows exactly what runs ([ADR 0001](docs/adr/0001-raw-sql-with-jdbcclient-over-jpa.md)). Java checks a rule first to give a friendly error, and the database enforces it again so it holds on every code path and during races ([ADR 0002](docs/adr/0002-enforce-business-rules-in-the-database.md)). Short atomic steps such as cancel and accept are stored procedures that lock the row; creating a booking is a Java transaction ([ADR 0005](docs/adr/0005-stored-procedures-vs-service-layer.md)). Logins are one 24-hour JWT ([ADR 0007](docs/adr/0007-jwt-authentication.md)), and the frontend's types are generated from the API's OpenAPI document, so CI fails if they drift.
@@ -180,9 +180,10 @@ The API writes its own SQL with `JdbcClient`, so the SQL drawer shows exactly wh
 | A booking has items, its subtotal equals them, and the total is subtotal minus discount | A deferred trigger checked at commit, and a `CHECK` | [DatabaseConstraintsTest](api/src/test/java/com/sevak/api/DatabaseConstraintsTest.java) |
 | Cancel and accept can't corrupt each other | Row locks in the procedures, plus the status trigger | [BookingConcurrencyTest](api/src/test/java/com/sevak/api/BookingConcurrencyTest.java) |
 | The last coupon goes to one customer, and each customer uses it once | An atomic claim and a primary key | [ApiConcurrencyTest](api/src/test/java/com/sevak/api/ApiConcurrencyTest.java) |
+| A booking moves only to a free time its provider works, and only once per request | `fn_reschedule_booking`, the only code allowed to change a booking's time | [BookingRescheduleTest](api/src/test/java/com/sevak/api/BookingRescheduleTest.java), [ApiConcurrencyTest](api/src/test/java/com/sevak/api/ApiConcurrencyTest.java) |
 | A retried request creates one booking | The `idempotency_keys` table | [ApiConcurrencyTest](api/src/test/java/com/sevak/api/ApiConcurrencyTest.java) |
 | A user is only one kind of account | Composite foreign keys on `(user_id, role)` | [DatabaseConstraintsTest](api/src/test/java/com/sevak/api/DatabaseConstraintsTest.java) |
-| You see and change only your own rows | Row-level security on 16 tables, as `sevak_app` | [RowLevelSecurityTest](api/src/test/java/com/sevak/api/RowLevelSecurityTest.java): with the policies off, 17 of its 29 tests fail |
+| You see and change only your own rows | Row-level security on 17 tables, as `sevak_app` | [RowLevelSecurityTest](api/src/test/java/com/sevak/api/RowLevelSecurityTest.java): with the policies off, 17 of its 29 tests fail |
 
 ## Data model
 
@@ -264,7 +265,7 @@ erDiagram
 ```
 <!-- schema:mermaid:end -->
 
-The 12 central tables of 29. This diagram, like every schema document here, is generated from the database the migrations build.
+The 12 central tables of 30. This diagram, like every schema document here, is generated from the database the migrations build.
 
 [Physical diagram](docs/schema/sevak-schema.svg) &nbsp;·&nbsp; [Relational schema](docs/schema/RELATIONAL_SCHEMA.md) &nbsp;·&nbsp; [Conceptual ER diagram](docs/schema/conceptual-er.svg) &nbsp;·&nbsp; [Normalization proof (BCNF)](docs/SEVAK_Normalization_Proof.md)
 
@@ -301,8 +302,8 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "Authorization: Bearer $TOKEN" \
 |---|---|
 | Public | `GET /services`, `/areas`, `/providers` (search), `/providers/top`, `/providers/{id}`, `/providers/{id}/reviews`, `/providers/{id}/slots` |
 | Auth | `POST /auth/register`, `/auth/login` (a 24-hour JWT); `GET /me` |
-| Customer | `GET /me/bookings`, `/me/bookings/{id}`, `/me/payments`, `/me/spending`; `GET` `POST` `DELETE` `/me/addresses` |
-| Bookings | `POST /bookings/quote`, `/bookings` (supports `Idempotency-Key`), `/bookings/{id}/accept`, `/decline`, `/start`, `/complete`, `/cancel`, `/payments`, `/review`, `/complaints` |
+| Customer | `GET /me/bookings`, `/me/bookings/{id}`, `/me/bookings/{id}/reschedule-slots`, `/me/payments`, `/me/spending`; `GET` `POST` `DELETE` `/me/addresses` |
+| Bookings | `POST /bookings/quote`, `/bookings` (supports `Idempotency-Key`), `/bookings/{id}/accept`, `/decline`, `/start`, `/complete`, `/reschedule` (also `Idempotency-Key`), `/cancel`, `/payments`, `/review`, `/complaints` |
 | Provider | `GET /provider/jobs`, `/provider/earnings`, `/provider/earnings/monthly`, `/provider/profile`; `GET` `POST` `DELETE` `/provider/availability`, `/provider/services` |
 | Admin | `GET /admin/revenue`, `/admin/city-revenue`, `/admin/leaderboard`, `/admin/complaints`, `/admin/complaints/board`, `/admin/providers`, `/admin/bookings` (keyset); `PATCH /admin/providers/{id}/verification`, `/admin/complaints/{id}`; `POST /admin/refunds/{id}/process`, `/admin/refresh-views`, `/admin/queries/{key}/explain` |
 | Meta | `GET /meta/queries/{key}`: the SQL behind a screen, named in each response's `X-Sevak-Query` header |
@@ -323,7 +324,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 | 403 | `forbidden` | Your role can't do this |
 | 404 | `not-found` | Unknown URL, or a resource that doesn't exist or isn't yours |
 | 405 | `method-not-allowed` | Wrong HTTP method |
-| 409 | `invalid-state` | The booking's status doesn't allow this action |
+| 409 | `invalid-state` | The booking's status doesn't allow this action, or it was moved since you loaded it |
 | 409 | `slot-taken` | Someone else just booked that time |
 | 409 | `idempotency-conflict` | An `Idempotency-Key` was reused for a different request |
 | 409 | `slot-overlap` | New working hours overlap existing ones |
@@ -339,11 +340,11 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 
 | Suite | What it covers | Run it |
 |---|---|---|
-| **Backend**, 275 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
+| **Backend**, 298 tests | Every endpoint and error; security and ownership; row-level security as the API's own role; every constraint and trigger; the procedures; revenue correctness; real concurrent requests. Against a real PostgreSQL 16 built by Flyway (Testcontainers); each test rolls back | `cd api && ./mvnw verify` |
 | **Web unit**, 31 tests | Money in Indian digit grouping and dates in India time, form validation, and a safe post-login redirect | `cd web && npm test` |
-| **End to end**, 16 journeys | A real browser against the real API: book, accept, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
+| **End to end**, 17 journeys | A real browser against the real API: book, accept, move to another time, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
 | **Schema docs** | Fails if any diagram or schema document no longer matches the database | part of `./mvnw verify` |
-| **Production smoke test**, 23 checks | The live site end to end: health, demo logins, a booking from request to review, admin pages, 401/403/404, CORS | `node scripts/smoke-test.mjs <api> <web>` |
+| **Production smoke test**, 24 checks | The live site end to end: health, demo logins, a booking from request to review, admin pages, 401/403/404, CORS | `node scripts/smoke-test.mjs <api> <web>` |
 | **Benchmarks** | Ten experiments on 1M bookings | [BENCHMARKS.md](docs/BENCHMARKS.md) |
 
 CI runs the backend, web and end-to-end suites on every push, with a formatting check and a check that the generated API types are current. Line coverage was 96.5% on 14 Nov 2026.
@@ -363,6 +364,7 @@ CI runs the backend, web and end-to-end suites on every push, with a formatting 
 | | 3.1.0 | Row-level security |
 | | 3.2.0 | Live on Supabase, Render and Vercel |
 | Dec 2026 | 3.2.1 | Fixes for requests that meet at the same moment: a lost refund, a deadlock and long lock waits |
+| | 3.3.0 | Move a booking to another time, keeping its price, coupon and payment |
 
 [Every change, release by release](CHANGELOG.md)
 

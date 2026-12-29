@@ -14,6 +14,7 @@ import com.sevak.api.provider.dto.ProviderReview;
 import com.sevak.api.provider.dto.TopProvider;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,7 +73,13 @@ public class ProviderRepository {
      * Row-level security hides other customers' bookings, so the busy times come from
      * fn_provider_busy_times, which returns only time ranges.
      */
-    public static final String SLOTS_SQL = """
+    public static final String SLOTS_SQL = slotsSql("", "");
+
+    /** The same, for moving a booking: its own current time counts as free, but isn't offered again. */
+    static final String MOVE_SLOTS_SQL = slotsSql(" AND b.busy_start <> :current", " AND c.slot_start <> :current");
+
+    private static String slotsSql(String busyRule, String slotRule) {
+        return """
             WITH busy AS MATERIALIZED (
                 SELECT busy_start, busy_end
                 FROM fn_provider_busy_times(
@@ -101,9 +108,10 @@ public class ProviderRepository {
               AND NOT EXISTS (
                     SELECT 1 FROM busy b
                     WHERE tstzrange(b.busy_start, b.busy_end, '[)')
-                          && tstzrange(c.slot_start, c.slot_start + make_interval(mins => CAST(:minutes AS int)), '[)'))
+                          && tstzrange(c.slot_start, c.slot_start + make_interval(mins => CAST(:minutes AS int)), '[)')%s)%s
             ORDER BY c.slot_start
-            """;
+            """.formatted(busyRule, slotRule);
+    }
 
     public static final String MONTHLY_EARNINGS_SQL = """
             SELECT to_char(p.paid_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM') AS month,
@@ -176,7 +184,12 @@ public class ProviderRepository {
                    (SELECT STRING_AGG(s.service_name, ', ' ORDER BY bi.item_no)
                      FROM booking_items bi
                      JOIN services s ON s.service_id = bi.service_id
-                     WHERE bi.booking_id = b.booking_id) AS services
+                     WHERE bi.booking_id = b.booking_id) AS services,
+                   (SELECT r.old_start
+                     FROM booking_reschedules r
+                     WHERE r.booking_id = b.booking_id
+                     ORDER BY r.move_id DESC
+                     LIMIT 1) AS moved_from
                         FROM bookings b
                         JOIN customers cu ON cu.customer_id = b.customer_id
                         JOIN users cu_u   ON cu_u.user_id = cu.user_id
@@ -277,6 +290,18 @@ public class ProviderRepository {
                 .param("from", from)
                 .param("days", days)
                 .param("minutes", minutes)
+                .query(FreeSlot.class)
+                .list();
+    }
+
+    public List<FreeSlot> findSlotsForMove(
+            int providerId, LocalDate from, int days, int minutes, OffsetDateTime currentStart) {
+        return jdbc.sql(MOVE_SLOTS_SQL)
+                .param("provider", providerId)
+                .param("from", from)
+                .param("days", days)
+                .param("minutes", minutes)
+                .param("current", currentStart)
                 .query(FreeSlot.class)
                 .list();
     }

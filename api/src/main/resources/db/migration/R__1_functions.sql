@@ -325,6 +325,71 @@ RETURNS BOOLEAN LANGUAGE sql STABLE AS $$
     );
 $$;
 
+-- ── Move a booking to another time ──────────────────────────
+-- SECURITY DEFINER: sevak_app can't update a booking's times or write the move history, so this function,
+-- with its checks, is the only way to do either. It changes only the start and end: the price, items,
+-- address, provider and status stay as they were.
+--
+-- It takes the provider's lock (7340) before the booking's row, the same order as making a booking, so the
+-- two can't deadlock. ex_provider_no_double_booking still guards the new time, whatever this checks.
+CREATE OR REPLACE FUNCTION fn_reschedule_booking(p_booking_id INT, p_new_start TIMESTAMPTZ, p_expected_start TIMESTAMPTZ)
+RETURNS VOID
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = sevak, pg_temp AS $$
+DECLARE
+    v_provider_id INT;
+    v_status      TEXT;
+    v_start       TIMESTAMPTZ;
+    v_end         TIMESTAMPTZ;
+    v_new_end     TIMESTAMPTZ;
+BEGIN
+    -- Someone else's booking is reported as "not found", so its existence isn't revealed.
+    SELECT provider_id INTO v_provider_id
+    FROM bookings WHERE booking_id = p_booking_id AND customer_id = app_customer_id();
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV404',
+            MESSAGE = format('Booking %s not found', p_booking_id);
+    END IF;
+
+    PERFORM pg_advisory_xact_lock(7340, v_provider_id);
+    SELECT status, scheduled_start, scheduled_end INTO v_status, v_start, v_end
+    FROM bookings WHERE booking_id = p_booking_id
+    FOR UPDATE;
+
+    IF v_status NOT IN ('pending', 'confirmed') THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV409',
+            MESSAGE = format('Only a pending or confirmed booking can be moved. Current status: %s', v_status);
+    END IF;
+    IF v_start <> p_expected_start THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV409',
+            MESSAGE = 'This booking has already been moved. Reload it and choose a time again';
+    END IF;
+    IF v_start < now() + interval '2 hours' THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV422',
+            MESSAGE = 'Bookings can''t be moved within 2 hours of the start';
+    END IF;
+    IF p_new_start < now() + interval '2 hours' THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV422',
+            MESSAGE = 'The new time must be at least 2 hours from now';
+    END IF;
+    IF p_new_start = v_start THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV422',
+            MESSAGE = 'The booking is already at that time';
+    END IF;
+
+    v_new_end := p_new_start + (v_end - v_start);
+    IF NOT fn_provider_available(v_provider_id, p_new_start AT TIME ZONE 'Asia/Kolkata',
+                                 v_new_end AT TIME ZONE 'Asia/Kolkata') THEN
+        RAISE EXCEPTION USING ERRCODE = 'SV422',
+            MESSAGE = 'The provider is not available for the whole of that time';
+    END IF;
+
+    UPDATE bookings SET scheduled_start = p_new_start, scheduled_end = v_new_end
+    WHERE booking_id = p_booking_id;
+    INSERT INTO booking_reschedules (booking_id, old_start, new_start)
+    VALUES (p_booking_id, v_start, p_new_start);
+END;
+$$;
+
 -- ── Release the slot of a request the provider never answered ─
 -- SKIP LOCKED leaves alone any booking someone is working on right now.
 -- SECURITY DEFINER: the scheduled job has no user, and must see every customer's pending requests.
@@ -395,8 +460,10 @@ REVOKE EXECUTE ON FUNCTION fn_update_provider_avg_rating(), fn_log_booking_statu
                            fn_check_booking_subtotal(), fn_mark_payment_refunded()
     FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION fn_expire_pending_bookings(), fn_provider_busy_times(INT, TIMESTAMPTZ, TIMESTAMPTZ),
-                           fn_login_credentials(TEXT), fn_my_contact()
+                           fn_login_credentials(TEXT), fn_my_contact(),
+                           fn_reschedule_booking(INT, TIMESTAMPTZ, TIMESTAMPTZ)
     FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION fn_expire_pending_bookings(), fn_provider_busy_times(INT, TIMESTAMPTZ, TIMESTAMPTZ),
-                          fn_login_credentials(TEXT), fn_my_contact()
+                          fn_login_credentials(TEXT), fn_my_contact(),
+                          fn_reschedule_booking(INT, TIMESTAMPTZ, TIMESTAMPTZ)
     TO sevak_app;

@@ -18,13 +18,13 @@
 
 The physical schema files here are **generated from the real database**. A test builds a fresh PostgreSQL with the Flyway migrations, reads the system catalog (`pg_class`, `pg_constraint`, `pg_index`, `information_schema.triggers`) and writes the files. Nothing is drawn by hand, so the diagrams can't fall behind the migrations.
 
-<a href="sevak-schema.svg"><img alt="The physical schema: all 29 tables, grouped and coloured by domain, with their keys and foreign keys. Open it full size." src="sevak-schema.svg" width="100%"></a>
+<a href="sevak-schema.svg"><img alt="The physical schema: all 30 tables, grouped and coloured by domain, with their keys and foreign keys. Open it full size." src="sevak-schema.svg" width="100%"></a>
 
 <p align="center"><sub>The physical schema, generated from the database. Click to open it full size.</sub></p>
 
 | File | What it is |
 |---|---|
-| [`sevak-schema.svg`](sevak-schema.svg) | The physical schema on one page: all 29 tables, grouped and coloured by domain, with every column, key and foreign key |
+| [`sevak-schema.svg`](sevak-schema.svg) | The physical schema on one page: all 30 tables, grouped and coloured by domain, with every column, key and foreign key |
 | [`RELATIONAL_SCHEMA.md`](RELATIONAL_SCHEMA.md) | The course-style text schema (primary key underlined, foreign key in italics with `→`), with every UNIQUE, CHECK, exclusion constraint, index and trigger |
 | [`sevak.dbml`](sevak.dbml) | The same schema in DBML. Paste it into [dbdiagram.io](https://dbdiagram.io) to move tables around |
 | [`sevak-schema.dot`](sevak-schema.dot) | The Graphviz source of the SVG |

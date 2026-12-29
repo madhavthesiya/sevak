@@ -3,6 +3,7 @@ package com.sevak.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import com.jayway.jsonpath.JsonPath;
 import com.sevak.api.admin.DemoResetService;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -80,6 +81,28 @@ class ApiConcurrencyTest extends IntegrationTest {
                 .getStatus();
     }
 
+    /** Books 10:00 on this date for the customer, and returns the booking's id. */
+    private int booked(String token, LocalDate date) throws Exception {
+        return JsonPath.read(bookingResponse(token, body(date, ""), null).getContentAsString(), "$.bookingId");
+    }
+
+    private int move(String token, int bookingId, LocalDate date, String from, String to, String key) throws Exception {
+        var request = post("/api/v1/bookings/{id}/reschedule", bookingId)
+                .header(AUTH, token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedStart\":\"%1$sT%2$s:00+05:30\",\"newStart\":\"%1$sT%3$s:00+05:30\"}"
+                        .formatted(date, from, to));
+        if (key != null) {
+            request.header("Idempotency-Key", key);
+        }
+        return mvc.perform(request).andReturn().getResponse().getStatus();
+    }
+
+    private int moveCount() {
+        return jdbc.queryForObject(
+                "SELECT COUNT(*) FROM booking_reschedules WHERE old_start >= '2031-01-01'", Integer.class);
+    }
+
     private List<Integer> race(Callable<Integer> first, Callable<Integer> second) throws Exception {
         CountDownLatch start = new CountDownLatch(1);
         List<Future<Integer>> futures = new ArrayList<>();
@@ -113,6 +136,75 @@ class ApiConcurrencyTest extends IntegrationTest {
                     .containsExactlyInAnyOrder(201, 409);
         }
         assertThat(bookingCount()).isEqualTo(ROUNDS);
+    }
+
+    @Test
+    void aMoveAndANewBookingForTheSameTimeOneGetsIt() throws Exception {
+        String mover = customer(1);
+        String booker = customer(3);
+        for (int round = 0; round < ROUNDS; round++) {
+            LocalDate date = FIRST_TUESDAY.plusWeeks(round);
+            int id = booked(mover, date);
+            String atNoon = body(date, "").replace("T10:00", "T12:00");
+
+            List<Integer> results =
+                    race(() -> move(mover, id, date, "10:00", "12:00", null), () -> postBooking(booker, atNoon, null));
+
+            assertThat(results).isIn(List.of(200, 409), List.of(409, 201));
+        }
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM bookings WHERE scheduled_start >= '2031-01-01'"
+                                + " AND EXTRACT(HOUR FROM scheduled_start AT TIME ZONE 'Asia/Kolkata') = 12",
+                        Integer.class))
+                .isEqualTo(ROUNDS);
+    }
+
+    @Test
+    void twoMovesOfOneBookingAtTheSameTimeOnlyOneHappens() throws Exception {
+        String token = customer(1);
+        for (int round = 0; round < ROUNDS; round++) {
+            LocalDate date = FIRST_TUESDAY.plusWeeks(round);
+            int id = booked(token, date);
+
+            assertThat(race(
+                            () -> move(token, id, date, "10:00", "12:00", null),
+                            () -> move(token, id, date, "10:00", "14:00", null)))
+                    .containsExactlyInAnyOrder(200, 409);
+        }
+        assertThat(moveCount()).isEqualTo(ROUNDS);
+    }
+
+    @Test
+    void theSameMoveRetriedAtTheSameTimeHappensOnce() throws Exception {
+        String token = customer(1);
+        for (int round = 0; round < ROUNDS; round++) {
+            LocalDate date = FIRST_TUESDAY.plusWeeks(round);
+            int id = booked(token, date);
+            String key = "move-" + id;
+
+            assertThat(race(
+                            () -> move(token, id, date, "10:00", "12:00", key),
+                            () -> move(token, id, date, "10:00", "12:00", key)))
+                    .containsExactly(200, 200);
+        }
+        assertThat(moveCount()).isEqualTo(ROUNDS);
+    }
+
+    @Test
+    void movingAndCancellingAtTheSameTimeAlwaysEndsCancelled() throws Exception {
+        String token = customer(1);
+        for (int round = 0; round < ROUNDS; round++) {
+            LocalDate date = FIRST_TUESDAY.plusWeeks(round);
+            int id = booked(token, date);
+
+            List<Integer> results = race(
+                    () -> move(token, id, date, "10:00", "12:00", null),
+                    () -> postTo("/api/v1/bookings/" + id + "/cancel", token, "{\"reason\":\"Not needed\"}"));
+
+            assertThat(results).isIn(List.of(200, 200), List.of(409, 200));
+            assertThat(jdbc.queryForObject("SELECT status FROM bookings WHERE booking_id = ?", String.class, id))
+                    .isEqualTo("cancelled");
+        }
     }
 
     @Test

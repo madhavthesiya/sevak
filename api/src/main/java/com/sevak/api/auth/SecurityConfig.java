@@ -76,6 +76,7 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/v1/bookings",
                                 "/api/v1/bookings/quote",
+                                "/api/v1/bookings/*/reschedule",
                                 "/api/v1/bookings/*/payments",
                                 "/api/v1/bookings/*/review")
                         .hasRole("CUSTOMER")

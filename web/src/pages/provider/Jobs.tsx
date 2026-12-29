@@ -42,6 +42,7 @@ function JobTicket({ job, actions }: { job: Job; actions?: JobAction[] }) {
         <p>
           {job.customerName} · {formatDateTime(job.scheduledStart)}
         </p>
+        {job.movedFrom && <p className="text-sm font-medium">Moved by the customer from {formatDateTime(job.movedFrom)}</p>}
         <p className="flex items-center gap-1 text-sm text-ink-soft">
           <MapPin className="size-4 shrink-0" aria-hidden />
           {job.street ? `${job.street}, ${job.areaName}` : `${job.areaName}. Street shown after you accept.`}

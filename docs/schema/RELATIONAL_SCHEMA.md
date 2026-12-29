@@ -19,7 +19,7 @@
 
 # SEVAK: relational schema
 
-29 tables in the `sevak` schema. Notation: <ins>primary key</ins> is underlined, *foreign key* is in italics, and a single-column foreign key is followed by `→` and the table it references. Every constraint below is copied from the database itself.
+30 tables in the `sevak` schema. Notation: <ins>primary key</ins> is underlined, *foreign key* is in italics, and a single-column foreign key is followed by `→` and the table it references. Every constraint below is copied from the database itself.
 
 ## Identity
 
@@ -170,6 +170,14 @@
 **booking_status_transitions**(<ins>from_status</ins>, <ins>to_status</ins>)
 
 
+**booking_reschedules**(<ins>move_id</ins>, *booking_id* → bookings, old_start, new_start, changed_at)
+
+- On delete: booking_id cascade
+- Check: `new_start <> old_start`
+- Index `idx_reschedules_booking`: (booking_id, move_id)
+- Row-level security: enabled and forced
+- Policy `booking_reschedules_read` (select): using `(EXISTS (SELECT 1 FROM bookings b WHERE (b.booking_id = booking_reschedules.booking_id)))`
+
 **coupons**(<ins>coupon_id</ins>, code, discount_type, discount_value, min_order, usage_limit, valid_from, valid_to, max_discount, used_count)
 
 - Unique (code)
@@ -298,6 +306,7 @@
 - Function `fn_my_contact` (security definer)
 - Function `fn_provider_available`
 - Function `fn_provider_busy_times` (security definer)
+- Function `fn_reschedule_booking` (security definer)
 - Function `fn_stored_leaderboard` (security definer)
 - Procedure `sp_cancel_booking`
 - Procedure `sp_confirm_booking`

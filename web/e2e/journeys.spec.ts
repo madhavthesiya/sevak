@@ -44,6 +44,35 @@ test.describe.serial("a booking from both sides", () => {
     await page.getByRole("tab", { name: "Schedule" }).click();
     await expect(page.getByText(`No. ${bookingId.padStart(5, "0")}`)).toBeVisible();
   });
+
+  test("customer moves the booking, and both sides see where it moved from", async ({ page }) => {
+    await demoLogin(page, "customer");
+    await expect(page).toHaveURL(/\/bookings$/);
+    await page.goto(`/bookings/${bookingId}`);
+
+    await page.getByRole("button", { name: "Move", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Move this booking" });
+    await expect(dialog.getByRole("button", { name: "Choose a time" })).toBeDisabled();
+    await dialog.getByRole("group", { name: "Day" }).getByRole("button").last().click();
+    await dialog.getByRole("group", { name: "Start time" }).getByRole("button").last().click();
+    const submit = dialog.getByRole("button", { name: /^Move to / });
+    const newTime = (await submit.innerText()).replace("Move to ", "");
+    await submit.click();
+
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(`Moved to ${newTime}`, { exact: true })).toBeVisible();
+    await expect(page.getByText("Confirmed").first()).toBeVisible();
+
+    await page.evaluate(() => localStorage.clear());
+    await demoLogin(page, "provider");
+    await expect(page).toHaveURL(/\/provider\/jobs$/);
+    await page.getByRole("tab", { name: "Schedule" }).click();
+    const job = page
+      .getByRole("listitem", { name: "Job for Aarav Sharma" })
+      .filter({ hasText: `No. ${bookingId.padStart(5, "0")}` });
+    await expect(job).toContainText(newTime);
+    await expect(job).toContainText("Moved by the customer from");
+  });
 });
 
 test("a coupon changes the live bill, and a bad one explains itself", async ({ page, request }) => {

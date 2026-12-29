@@ -37,8 +37,11 @@ public class CustomerService {
     /** Someone else's booking is reported as "not found", so its existence isn't revealed. */
     public BookingDetail booking(int customerId, int bookingId) {
         return repo.findBookingHeader(customerId, bookingId)
-                .map(header ->
-                        new BookingDetail(header, repo.findBookingLines(bookingId), repo.findTimeline(bookingId)))
+                .map(header -> new BookingDetail(
+                        header,
+                        repo.findBookingLines(bookingId),
+                        repo.findTimeline(bookingId),
+                        repo.findMoves(bookingId)))
                 .orElseThrow(() -> new NotFoundException("Booking " + bookingId + " not found"));
     }
 

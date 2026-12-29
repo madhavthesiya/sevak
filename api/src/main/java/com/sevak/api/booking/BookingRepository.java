@@ -98,6 +98,15 @@ public class BookingRepository {
                 .update();
     }
 
+    public void reschedule(int bookingId, OffsetDateTime newStart, OffsetDateTime expectedStart) {
+        jdbc.sql("SELECT fn_reschedule_booking(:id, :start, :expected)")
+                .param("id", bookingId)
+                .param("start", newStart)
+                .param("expected", expectedStart)
+                .query((rs, rowNum) -> rowNum)
+                .single();
+    }
+
     /** The area of one of this customer's active addresses. */
     public Optional<Integer> findActiveAddressArea(int customerId, int locationId) {
         return jdbc.sql("""

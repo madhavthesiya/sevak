@@ -2,6 +2,7 @@ package com.sevak.api.customer;
 
 import com.sevak.api.customer.dto.BookingHeader;
 import com.sevak.api.customer.dto.BookingLine;
+import com.sevak.api.customer.dto.BookingMove;
 import com.sevak.api.customer.dto.BookingSummary;
 import com.sevak.api.customer.dto.NewAddressRequest;
 import com.sevak.api.customer.dto.PaymentRecord;
@@ -152,6 +153,15 @@ public class CustomerRepository {
                 .param("id", bookingId)
                 .query(StatusChange.class)
                 .list();
+    }
+
+    public List<BookingMove> findMoves(int bookingId) {
+        return jdbc.sql("""
+                        SELECT old_start, new_start, changed_at
+                        FROM booking_reschedules
+                        WHERE booking_id = :id
+                        ORDER BY move_id
+                        """).param("id", bookingId).query(BookingMove.class).list();
     }
 
     public List<PaymentRecord> findPayments(int customerId, int limit, long offset) {

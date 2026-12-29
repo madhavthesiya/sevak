@@ -30,8 +30,9 @@ export type BookingHeader = Filled<
 >;
 export type BookingLine = Filled<S["BookingLine"], "variantName">;
 export type StatusChange = Filled<S["StatusChange"], "oldStatus" | "remarks">;
-export type BookingDetail = { booking: BookingHeader; items: BookingLine[]; timeline: StatusChange[] };
-export type Job = Filled<S["JobSummary"], "street" | "paymentStatus" | "services">;
+export type BookingMove = Filled<S["BookingMove"]>;
+export type BookingDetail = { booking: BookingHeader; items: BookingLine[]; timeline: StatusChange[]; moves: BookingMove[] };
+export type Job = Filled<S["JobSummary"], "street" | "paymentStatus" | "services" | "movedFrom">;
 export type EarningsByMethod = Filled<S["EarningsByMethod"]>;
 export type MonthlyEarnings = Filled<S["MonthlyEarnings"]>;
 export type OwnSlot = Filled<S["OwnAvailabilitySlot"]>;
@@ -79,6 +80,17 @@ export const fetchers = {
   addAddress: (body: S["NewAddressRequest"]) => call(api.POST("/api/v1/me/addresses", { body })),
   removeAddress: (locationId: number) =>
     call(api.DELETE("/api/v1/me/addresses/{locationId}", { params: { path: { locationId } } })),
+  moveSlots: (bookingId: number, from: string, days: number) =>
+    call(
+      api.GET("/api/v1/me/bookings/{bookingId}/reschedule-slots", { params: { path: { bookingId }, query: { from, days } } }),
+    ) as Promise<FreeSlot[]>,
+  reschedule: (id: number, body: S["RescheduleRequest"], idempotencyKey: string) =>
+    call(
+      api.POST("/api/v1/bookings/{id}/reschedule", {
+        params: { path: { id }, header: { "Idempotency-Key": idempotencyKey } },
+        body,
+      }),
+    ) as Promise<Filled<S["BookingMoved"]>>,
   cancel: (id: number, reason: string) => call(api.POST("/api/v1/bookings/{id}/cancel", { ...P(id), body: { reason } })),
   pay: (id: number, body: { paymentMethod: string; simulate?: string }) =>
     call(api.POST("/api/v1/bookings/{id}/payments", { ...P(id), body })),

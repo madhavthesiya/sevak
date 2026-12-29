@@ -9,9 +9,10 @@ import { ApiError, errorMessage } from "@/api/client";
 import { fetchers, type OfferedService, type OfferedVariant } from "@/api/endpoints";
 import { EmptyState, ErrorNote, FieldError, Monogram, Rating, RowSkeletons } from "@/components/common";
 import { TextAreaField } from "@/components/form";
+import { SlotPicker } from "@/components/SlotPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatDay, formatDateTime, formatMinutes, formatMoney, formatTime, indiaDate } from "@/lib/format";
+import { formatDateTime, formatMinutes, formatMoney, indiaDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { bookingSchema, type BookingValues } from "@/lib/validation";
 
@@ -109,7 +110,6 @@ export default function Book() {
   const addresses = useQuery({ queryKey: ["addresses"], queryFn: fetchers.addresses });
 
   const [picked, setPicked] = useState<Picked>({});
-  const [day, setDay] = useState<string>();
   const [couponInput, setCouponInput] = useState("");
   const [coupon, setCoupon] = useState<string>();
   const [couponError, setCouponError] = useState<string>();
@@ -169,10 +169,6 @@ export default function Book() {
     queryFn: () => fetchers.slots(providerId, indiaDate(), 14, minutes!),
     enabled: minutes !== undefined,
   });
-
-  const days = useMemo(() => [...new Set((slots.data ?? []).map((s) => s.date))], [slots.data]);
-  const activeDay = day && days.includes(day) ? day : days[0];
-  const times = useMemo(() => (slots.data ?? []).filter((s) => s.date === activeDay), [slots.data, activeDay]);
 
   // A longer job may no longer fit the chosen time.
   useEffect(() => {
@@ -279,43 +275,14 @@ export default function Book() {
             <RowSkeletons rows={2} className="h-12" />
           ) : slots.isError ? (
             <ErrorNote error={slots.error} onRetry={() => slots.refetch()} />
-          ) : days.length === 0 ? (
+          ) : slots.data.length === 0 ? (
             <EmptyState title="No free time for a job this long">Try fewer services, or look at another provider.</EmptyState>
           ) : (
-            <>
-              <div role="group" aria-label="Day" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 py-1">
-                {days.map((d) => (
-                  <button
-                    type="button"
-                    key={d}
-                    aria-pressed={d === activeDay}
-                    onClick={() => setDay(d)}
-                    className={cn(
-                      "shrink-0 rounded-md border border-input px-3 py-2 text-sm font-medium whitespace-nowrap",
-                      d === activeDay ? "border-ink bg-ink text-white" : "bg-card hover:bg-accent",
-                    )}
-                  >
-                    {formatDay(`${d}T06:30:00Z`)}
-                  </button>
-                ))}
-              </div>
-              <div role="group" aria-label="Start time" className="grid grid-cols-3 gap-1.5 sm:grid-cols-5 md:grid-cols-6">
-                {times.map((t) => (
-                  <button
-                    type="button"
-                    key={t.start}
-                    aria-pressed={t.start === slot}
-                    onClick={() => form.setValue("slot", t.start, { shouldValidate: isSubmitted })}
-                    className={cn(
-                      "figures h-11 rounded-md border border-input text-sm",
-                      t.start === slot ? "border-auto-green bg-auto-green text-white" : "bg-card hover:bg-accent",
-                    )}
-                  >
-                    {formatTime(t.start)}
-                  </button>
-                ))}
-              </div>
-            </>
+            <SlotPicker
+              slots={slots.data}
+              value={slot}
+              onChange={(start) => form.setValue("slot", start, { shouldValidate: isSubmitted })}
+            />
           )}
           <FieldError message={errors.slot?.message} />
         </Step>
