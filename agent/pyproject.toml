@@ -1,0 +1,32 @@
+[project]
+name = "sevak-agent"
+version = "4.0.0"
+description = "SEVAK's support agent: answers questions about bookings and prepares changes for the customer to confirm"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx>=0.28",
+    "psycopg[binary,pool]>=3.2",
+    "tzdata>=2025.1",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.3", "pyyaml>=6.0", "ruff>=0.9", "uvicorn>=0.34"]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 115
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"] # the rupee sign and dashes are meant
+
+[tool.ruff.lint.per-file-ignores]
+"sevak_agent/prompt.py" = ["E501"] # prose
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

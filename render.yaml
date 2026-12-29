@@ -39,6 +39,13 @@ services:
       - key: SEVAK_OWNER_DB_PASSWORD
         sync: false
 
+      # The support agent: its database password (Flyway sets it on every start) and the secret it sends with
+      # each request, so its customers are rate limited one by one. Without them the agent stays off.
+      - key: SEVAK_AGENT_DB_PASSWORD
+        sync: false
+      - key: SEVAK_AGENT_SECRET
+        sync: false
+
       # Signs login tokens. Render generates a random 256-bit value.
       - key: SEVAK_JWT_SECRET
         generateValue: true

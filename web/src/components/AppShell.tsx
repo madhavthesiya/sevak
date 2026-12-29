@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Code2, Menu } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router";
 import { useSession, type Role } from "@/auth/session";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { useSqlDrawer } from "@/sql/SqlDrawer";
+import { AGENT_URL } from "@/support/agent";
 
 const NAV: Record<Role | "guest", { to: string; label: string }[]> = {
   guest: [{ to: "/search", label: "Find a pro" }],
@@ -37,6 +38,8 @@ export function Wordmark() {
     </Link>
   );
 }
+
+const SupportChat = lazy(() => import("@/support/SupportChat"));
 
 export function AppShell() {
   const session = useSession();
@@ -140,6 +143,12 @@ export function AppShell() {
       <main id="main" className="min-h-screen flex-1">
         <Outlet />
       </main>
+
+      {AGENT_URL && session.role === "customer" && session.me && (
+        <Suspense fallback={null}>
+          <SupportChat userId={session.me.userId} />
+        </Suspense>
+      )}
 
       <footer className="bg-bottle py-6 text-sm text-bottle-soft">
         <div className="wrap flex flex-wrap items-center justify-between gap-2">

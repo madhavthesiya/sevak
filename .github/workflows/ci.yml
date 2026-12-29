@@ -109,3 +109,54 @@ jobs:
           name: playwright-report
           path: web/playwright-report/
           if-no-files-found: ignore
+
+  # The support agent, against the real API and database. Only the AI model is scripted, so no key is needed.
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sevak_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:55432/sevak_db
+      DB_PASSWORD: ci-only
+      SEVAK_RATE_LIMIT_STRICT_PER_MINUTE: 100000
+      SEVAK_RATE_LIMIT_GENERAL_PER_MINUTE: 100000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Start the API
+        working-directory: api
+        run: |
+          ./mvnw -B -q package -DskipTests
+          nohup java -jar target/sevak-api-*.jar > api.log 2>&1 &
+          timeout 120 sh -c 'until curl -sf http://localhost:8080/actuator/health/readiness; do sleep 2; done'
+
+      - name: Lint and format check
+        working-directory: agent
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+
+      - name: Tests
+        working-directory: agent
+        run: uv run --locked pytest
