@@ -1,6 +1,7 @@
 package com.sevak.api.customer;
 
 import com.sevak.api.auth.CurrentUser;
+import com.sevak.api.booking.BookingRescheduleService;
 import com.sevak.api.common.OpenApiConfig;
 import com.sevak.api.common.PageResponse;
 import com.sevak.api.customer.dto.BookingDetail;
@@ -10,12 +11,14 @@ import com.sevak.api.customer.dto.PaymentRecord;
 import com.sevak.api.customer.dto.SavedAddress;
 import com.sevak.api.customer.dto.SpendingSummary;
 import com.sevak.api.meta.ShowsQuery;
+import com.sevak.api.provider.dto.FreeSlot;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,8 +41,10 @@ import org.springframework.web.bind.annotation.RestController;
 public class CustomerController {
 
     private final CustomerService service;
+    private final BookingRescheduleService reschedules;
 
-    public CustomerController(CustomerService service) {
+    public CustomerController(CustomerService service, BookingRescheduleService reschedules) {
+        this.reschedules = reschedules;
         this.service = service;
     }
 
@@ -62,6 +67,18 @@ public class CustomerController {
     @Operation(summary = "Booking detail", description = "Address, price breakdown, items and status timeline.")
     public BookingDetail booking(@AuthenticationPrincipal Jwt jwt, @PathVariable int bookingId) {
         return service.booking(customerId(jwt), bookingId);
+    }
+
+    @GetMapping("/bookings/{bookingId}/reschedule-slots")
+    @Operation(
+            summary = "Times this booking can move to",
+            description = "Free start times with the same provider, where the whole job fits.")
+    public List<FreeSlot> rescheduleSlots(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable int bookingId,
+            @RequestParam LocalDate from,
+            @RequestParam(defaultValue = "14") @Min(1) @Max(31) int days) {
+        return reschedules.freeSlots(CurrentUser.from(jwt), bookingId, from, days);
     }
 
     @GetMapping("/payments")

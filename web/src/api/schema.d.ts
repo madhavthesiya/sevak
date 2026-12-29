@@ -435,6 +435,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bookings/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking to another time
+         * @description Customer only, at least 2 hours before both the old and the new start. The price, provider, address and status stay the same. Send an Idempotency-Key to retry safely.
+         */
+        post: operations["reschedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/bookings/{id}/review": {
         parameters: {
             query?: never;
@@ -582,6 +602,26 @@ export interface paths {
          * @description Address, price breakdown, items and status timeline.
          */
         get: operations["booking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bookings/{bookingId}/reschedule-slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Times this booking can move to
+         * @description Free start times with the same provider, where the whole job fits.
+         */
+        get: operations["rescheduleSlots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -982,6 +1022,7 @@ export interface components {
             booking?: components["schemas"]["BookingHeader"];
             items?: components["schemas"]["BookingLine"][];
             timeline?: components["schemas"]["StatusChange"][];
+            moves?: components["schemas"]["BookingMove"][];
         };
         BookingHeader: {
             /** Format: int32 */
@@ -1023,6 +1064,23 @@ export interface components {
             quantity?: number;
             unitPrice?: number;
             lineTotal?: number;
+        };
+        BookingMove: {
+            /** Format: date-time */
+            oldStart?: string;
+            /** Format: date-time */
+            newStart?: string;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        BookingMoved: {
+            /** Format: int32 */
+            bookingId?: number;
+            status?: string;
+            /** Format: date-time */
+            scheduledStart?: string;
+            /** Format: date-time */
+            scheduledEnd?: string;
         };
         BookingQuote: {
             subtotal?: number;
@@ -1139,6 +1197,8 @@ export interface components {
             areaName?: string;
             paymentStatus?: string;
             services?: string;
+            /** Format: date-time */
+            movedFrom?: string;
         };
         KeysetPageAdminBooking: {
             data?: components["schemas"]["AdminBooking"][];
@@ -1409,6 +1469,15 @@ export interface components {
             bio?: string;
             /** Format: int32 */
             experienceYears?: number;
+        };
+        RescheduleRequest: {
+            /** Format: date-time */
+            newStart: string;
+            /**
+             * Format: date-time
+             * @description The start time you saw. If the booking has moved since, nothing changes and you get a 409.
+             */
+            expectedStart: string;
         };
         ReviewRequest: {
             /** Format: int32 */
@@ -3165,6 +3234,98 @@ export interface operations {
             };
         };
     };
+    reschedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Any unique value for this attempt */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BookingMoved"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing or invalid login token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Your account can't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Busy, try again; see Retry-After */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     review: {
         parameters: {
             query?: never;
@@ -3794,6 +3955,85 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BookingDetail"];
+                };
+            };
+            /** @description Invalid input */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Missing or invalid login token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Your account can't do this */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unexpected error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    rescheduleSlots: {
+        parameters: {
+            query: {
+                from: string;
+                days?: number;
+            };
+            header?: never;
+            path: {
+                bookingId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FreeSlot"][];
                 };
             };
             /** @description Invalid input */

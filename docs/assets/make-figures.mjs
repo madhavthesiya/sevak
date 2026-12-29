@@ -31,8 +31,8 @@ const text = (x, y, s, { size = 13, fill, weight = 400, anchor = "start", font =
 // ── 1. Four numbers ─────────────────────────────────────────────────────────────────
 const STATS = [
   { big: "8 ms", lines: ["home page at 1M bookings,", "down from 2,334 ms"] },
-  { big: "275", lines: ["backend tests against a", "real PostgreSQL"] },
-  { big: "16", lines: ["tables under row-level", "security, +0.3–0.8 ms a page"] },
+  { big: "298", lines: ["backend tests against a", "real PostgreSQL"] },
+  { big: "17", lines: ["tables under row-level", "security, +0.3–0.8 ms a page"] },
   { big: "0", lines: ["double bookings: a constraint", "refuses them, even under load"] },
 ];
 
@@ -127,7 +127,7 @@ function architecture(t) {
   let s = "";
   s += box(t, 0, 20, 190, 150, "Web app", "React · Vercel", ["Generated API types", "“Show the SQL” drawer", "One-click demo logins"]);
   s += box(t, 300, 20, 250, 150, "API", "Spring Boot · Render", ["Rate limit → JWT → services", "Hand-written SQL (JdbcClient)", "Each transaction sets the caller"]);
-  s += box(t, 660, 20, 220, 310, "PostgreSQL", "Supabase · Singapore", ["Row-level security, 16 tables", "Exclusion constraint", "Status rules as data", "Deferred subtotal check", "Materialized views", "SECURITY DEFINER windows"], { accent: true });
+  s += box(t, 660, 20, 220, 310, "PostgreSQL", "Supabase · Singapore", ["Row-level security, 17 tables", "Exclusion constraint", "Status rules as data", "Deferred subtotal check", "Materialized views", "SECURITY DEFINER windows"], { accent: true });
   s += box(t, 300, 220, 250, 110, "Owner work", "Flyway and two jobs", ["Migrations, demo reset", "Refresh the stored summaries"]);
   s += arrow(t, 192, 95, 297, 95, "HTTPS + JWT", "");
   s += arrow(t, 552, 95, 657, 95, "as sevak_app", "under the policies", { color: t.accent });

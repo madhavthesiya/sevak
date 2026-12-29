@@ -5,7 +5,6 @@ import com.sevak.api.booking.dto.BookingCreated;
 import com.sevak.api.booking.dto.BookingItemRequest;
 import com.sevak.api.booking.dto.BookingQuote;
 import com.sevak.api.booking.dto.CreateBookingRequest;
-import com.sevak.api.booking.dto.IdempotencyRecord;
 import com.sevak.api.booking.dto.PricedItem;
 import com.sevak.api.booking.dto.QuoteRequest;
 import com.sevak.api.booking.dto.RedeemedCoupon;
@@ -14,13 +13,10 @@ import com.sevak.api.common.PgErrors;
 import com.sevak.api.common.UnprocessableException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
+import java.util.OptionalInt;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,19 +36,18 @@ public class BookingCreationService {
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final BookingRepository repo;
+    private final IdempotencyKeys keys;
 
-    public BookingCreationService(BookingRepository repo) {
+    public BookingCreationService(BookingRepository repo, IdempotencyKeys keys) {
         this.repo = repo;
+        this.keys = keys;
     }
 
     @Transactional
     public Outcome create(CurrentUser customer, CreateBookingRequest request, String idempotencyKey) {
-
-        if (idempotencyKey != null) {
-            String hash = sha256(request.toString());
-            if (!repo.claimIdempotencyKey(customer.userId(), idempotencyKey, hash)) {
-                return replay(customer, idempotencyKey, hash);
-            }
+        OptionalInt earlier = keys.claim(customer.userId(), idempotencyKey, request.toString());
+        if (earlier.isPresent()) {
+            return new Outcome(repo.findCreated(earlier.getAsInt()), true);
         }
 
         int areaId = repo.findActiveAddressArea(customer.profileId(), request.locationId())
@@ -97,9 +92,7 @@ public class BookingCreationService {
         if (coupon != null && !repo.recordRedemption(coupon.couponId(), customer.profileId(), bookingId)) {
             throw new UnprocessableException("coupon-invalid", "You have already used this coupon");
         }
-        if (idempotencyKey != null) {
-            repo.attachBookingToKey(customer.userId(), idempotencyKey, bookingId);
-        }
+        keys.attach(customer.userId(), idempotencyKey, bookingId);
         return new Outcome(repo.findCreated(bookingId), false);
     }
 
@@ -124,15 +117,6 @@ public class BookingCreationService {
         BigDecimal discount = discountFor(coupon, subtotal);
         return new BookingQuote(
                 subtotal, discount, subtotal.subtract(discount), minutes, code.toUpperCase(java.util.Locale.ROOT));
-    }
-
-    private Outcome replay(CurrentUser customer, String key, String hash) {
-        IdempotencyRecord earlier = repo.findIdempotencyKey(customer.userId(), key);
-        if (!earlier.requestHash().equals(hash)) {
-            throw new ConflictException(
-                    "idempotency-conflict", "This Idempotency-Key was used for a different request");
-        }
-        return new Outcome(repo.findCreated(earlier.bookingId()), true);
     }
 
     private List<Line> priceItems(int providerId, List<BookingItemRequest> items) {
@@ -186,15 +170,6 @@ public class BookingCreationService {
                 throw new ConflictException("slot-taken", "That time slot has just been taken");
             }
             throw ex;
-        }
-    }
-
-    private static String sha256(String text) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
         }
     }
 }

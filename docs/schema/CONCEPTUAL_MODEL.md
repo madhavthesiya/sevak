@@ -16,7 +16,7 @@
 
 # SEVAK: conceptual model (Chen / EER)
 
-This is the conceptual ER model behind the 29 tables. Every entity, attribute, relationship and cardinality below was checked against the generated [relational schema](RELATIONAL_SCHEMA.md), which comes straight from the migrations.
+This is the conceptual ER model behind the 30 tables. Every entity, attribute, relationship and cardinality below was checked against the generated [relational schema](RELATIONAL_SCHEMA.md), which comes straight from the migrations.
 
 [![SEVAK conceptual ER diagram](conceptual-er.png)](conceptual-er.svg)
 
@@ -143,7 +143,8 @@ BookingItem is the **only weak entity**, in the diagram and in the schema: its p
 | Table | Why it isn't an entity |
 |---|---|
 | `booking_status_transitions` | The allowed status changes, stored as rows and checked by a trigger. It's a business rule kept as data, not something the business talks about. Mention it next to Booking.status. |
-| `idempotency_keys` | Makes a retried "create booking" request return the first result. A technical table, not part of the domain. |
+| `booking_reschedules` | The earlier values of Booking.scheduled_start, one row per move. Drawn, it would sit next to BookingStatusLog: Booking – *Moved by* – Reschedule, 1:N, total on the Reschedule side. |
+| `idempotency_keys` | Makes a retried "create booking" or "move booking" request return the first result. A technical table, not part of the domain. |
 
 ---
 

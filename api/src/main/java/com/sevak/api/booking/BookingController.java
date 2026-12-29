@@ -3,6 +3,7 @@ package com.sevak.api.booking;
 import com.sevak.api.auth.CurrentUser;
 import com.sevak.api.booking.dto.BookingActionResult;
 import com.sevak.api.booking.dto.BookingCreated;
+import com.sevak.api.booking.dto.BookingMoved;
 import com.sevak.api.booking.dto.BookingQuote;
 import com.sevak.api.booking.dto.CancelRequest;
 import com.sevak.api.booking.dto.ComplaintCreated;
@@ -11,6 +12,7 @@ import com.sevak.api.booking.dto.CreateBookingRequest;
 import com.sevak.api.booking.dto.PaymentRequest;
 import com.sevak.api.booking.dto.PaymentResult;
 import com.sevak.api.booking.dto.QuoteRequest;
+import com.sevak.api.booking.dto.RescheduleRequest;
 import com.sevak.api.booking.dto.ReviewRequest;
 import com.sevak.api.booking.dto.ReviewResult;
 import com.sevak.api.common.DeadlockRetry;
@@ -41,10 +43,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class BookingController {
 
     private final BookingCreationService creation;
+    private final BookingRescheduleService reschedules;
     private final BookingService service;
 
-    public BookingController(BookingCreationService creation, BookingService service) {
+    public BookingController(
+            BookingCreationService creation, BookingRescheduleService reschedules, BookingService service) {
         this.creation = creation;
+        this.reschedules = reschedules;
         this.service = service;
     }
 
@@ -73,6 +78,24 @@ public class BookingController {
                 DeadlockRetry.run(() -> creation.create(customer, request, idempotencyKey));
         return ResponseEntity.status(outcome.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .body(outcome.booking());
+    }
+
+    @PostMapping("/{id}/reschedule")
+    @Operation(
+            summary = "Move a booking to another time",
+            description =
+                    "Customer only, at least 2 hours before both the old and the new start. The price, provider, address"
+                            + " and status stay the same. Send an Idempotency-Key to retry safely.")
+    public BookingMoved reschedule(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable int id,
+            @Valid @RequestBody RescheduleRequest request,
+            @Parameter(description = "Any unique value for this attempt")
+                    @RequestHeader(name = "Idempotency-Key", required = false)
+                    @Size(max = 100)
+                    String idempotencyKey) {
+        CurrentUser customer = CurrentUser.from(jwt);
+        return DeadlockRetry.run(() -> reschedules.move(customer, id, request, idempotencyKey));
     }
 
     @PostMapping("/{id}/cancel")

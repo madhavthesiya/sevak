@@ -117,6 +117,20 @@ await check("Booking: customer books the first free slot", async () => {
   bookingId = json.bookingId;
   return `booking ${bookingId} at ${slots[0].start}`;
 });
+await check("Booking: customer moves it to another free time", async () => {
+  if (!bookingId) throw new Error("no booking");
+  const before = expectStatus(await call("GET", `/api/v1/me/bookings/${bookingId}`, { token: customer }), 200).booking;
+  const from = before.scheduledStart.slice(0, 10);
+  const slots = expectStatus(
+    await call("GET", `/api/v1/me/bookings/${bookingId}/reschedule-slots?from=${from}&days=14`, { token: customer }),
+    200,
+  );
+  const newStart = slots.at(-1).start;
+  const body = { newStart, expectedStart: before.scheduledStart };
+  const moved = expectStatus(await call("POST", `/api/v1/bookings/${bookingId}/reschedule`, { token: customer, body }), 200);
+  if (new Date(moved.scheduledStart).getTime() !== new Date(newStart).getTime()) throw new Error("the time didn't change");
+  return `now ${newStart}`;
+});
 for (const step of ["accept", "start", "complete"]) {
   await check(`Booking: provider can ${step}`, async () => {
     if (!bookingId) throw new Error("no booking");

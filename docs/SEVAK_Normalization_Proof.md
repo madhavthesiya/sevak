@@ -16,7 +16,7 @@
 
 # SEVAK: Normalization Proof
 
-This document shows that the 29 base tables in the `sevak` schema are in BCNF, under the functional-dependency (FD) assumptions stated below.
+This document shows that the 30 base tables in the `sevak` schema are in BCNF, under the functional-dependency (FD) assumptions stated below.
 
 **On this page:** [1. Assumptions about the real world](#1-assumptions-about-the-real-world) &nbsp;·&nbsp; [2. Table-by-table proof](#2-table-by-table-proof) &nbsp;·&nbsp; [3. Controlled redundancy](#3-controlled-redundancy) &nbsp;·&nbsp; [4. Constraints that normalization can't express](#4-constraints-that-normalization-cant-express) &nbsp;·&nbsp; [5. Conclusion](#5-conclusion)
 
@@ -86,6 +86,7 @@ Unless noted, the only determinants are the listed keys, so every table is in BC
 | `bookings` | `booking_id` | Only foreign keys to people and places. `scheduled_end`, `subtotal` and `total_amount` are discussed in section 3. |
 | `booking_items` | `(booking_id, item_no)` | `service_id`, `variant_id`, `quantity` and `unit_price` all depend on the whole key. |
 | `booking_status_log` | `log_id` | `(booking_id, changed_at)` is deliberately not a key: two changes can happen at the same moment. |
+| `booking_reschedules` | `move_id` | The new end and the customer who moved it aren't stored: a booking's length and customer never change, so `booking_id` determines both, and `booking_id` is not a key here. |
 | `booking_status_transitions` | `(from_status, to_status)` | All-key. |
 | `payments` | `payment_id` | A booking can have several attempts. A partial unique index allows only one `success` per booking. |
 | `refunds` | `refund_id` | A partial unique index allows one non-failed refund per payment. |

@@ -2,7 +2,16 @@
 
 Notable changes to SEVAK, newest first. Each release links to its pull request, where the full details are. Dates are when the GitHub release was published.
 
-## Unreleased
+## [3.3.0] - 2026-12-30: move a booking
+
+A customer can move a booking to another free time, keeping its price, coupon and payment. Before, the only way was to cancel it and hope the new time was still free. Why it's built this way: [ADR 0009](docs/adr/0009-move-a-booking-in-place.md).
+
+### Added
+- `POST /api/v1/bookings/{id}/reschedule` moves a pending or confirmed booking, at least 2 hours before both the old and the new start. It supports `Idempotency-Key`, and refuses with 409 if the booking was already moved since the customer loaded it.
+- `GET /api/v1/me/bookings/{id}/reschedule-slots` lists the times a booking can move to. Its own current time doesn't count as busy.
+- `booking_reschedules` (V15) records every move, under row-level security. Only `fn_reschedule_booking` can write it or change a booking's time.
+- The booking page has a **Move** button and shows each move under "What's happened"; the provider's jobs show where a job was moved from. `GET /me/bookings/{id}` returns `moves`, and `GET /provider/jobs` returns `movedFrom`.
+- 23 backend tests, four of them races (two moves at once, a move against a new booking, a move against a cancel, and a retry sent twice), and a browser test from both sides.
 
 ### Fixed
 - Search showed a provider's own price even for services with options, where the option's price is the one charged: Ravi Kumar's Fan Installation was listed at ₹220 but booked at ₹200. Search now shows the cheapest option as "from ₹200.00". `GET /api/v1/providers` returns it as `fromPrice`, which is null for a service without options.
@@ -110,6 +119,7 @@ Benchmarks on about 1 million bookings ([docs/BENCHMARKS.md](docs/BENCHMARKS.md)
 - **Added:** RFC 9457 Problem Details errors, input validation for paging parameters, and `sql/checks/data_integrity.sql`.
 - **Removed:** duplicate indexes and the outdated `V2_improvements.sql`. ([#1](https://github.com/madhavthesiya/sevak/pull/1))
 
+[3.3.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.3.0
 [3.2.1]: https://github.com/madhavthesiya/sevak/releases/tag/v3.2.1
 [3.2.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.2.0
 [3.1.0]: https://github.com/madhavthesiya/sevak/releases/tag/v3.1.0

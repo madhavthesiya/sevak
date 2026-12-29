@@ -27,9 +27,10 @@ Short records of the decisions that shape SEVAK. Each has four parts: the contex
 | [0005](0005-stored-procedures-vs-service-layer.md) | Stored procedures or the service layer | Short atomic steps live next to the data; multi-step flows with user-facing errors live in Java |
 | [0006](0006-offset-vs-keyset-pagination.md) | OFFSET for most lists, keyset for the big one | Deep OFFSET pages read and discard every earlier row; keyset where it matters, page numbers where they're cheap |
 | [0007](0007-jwt-authentication.md) | Stateless JWT login with one 24-hour token | Simple for a separate frontend; refresh tokens are future work |
-| [0008](0008-row-level-security.md) | Row-level security | Requests run as `sevak_app` under policies on 16 tables, so a bug in Java can't show one user another user's rows |
+| [0008](0008-row-level-security.md) | Row-level security | Requests run as `sevak_app` under policies on 17 tables, so a bug in Java can't show one user another user's rows |
+| [0009](0009-move-a-booking-in-place.md) | Move a booking in place | Cancel and rebook can lose the slot and changes the price; one function changes only the time |
 
 > [!TIP]
-> Start with [0002](0002-enforce-business-rules-in-the-database.md), which the others build on, then [0008](0008-row-level-security.md), the most recent and the most involved.
+> Start with [0002](0002-enforce-business-rules-in-the-database.md), which the others build on, then [0008](0008-row-level-security.md), the most involved.
 
-All eight are accepted and in force.
+All nine are accepted and in force.

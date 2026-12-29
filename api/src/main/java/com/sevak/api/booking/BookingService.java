@@ -182,7 +182,7 @@ public class BookingService {
      * SV404 = not found, SV409 = wrong status, SV422 = business rule broken. Any other database
      * error is re-thrown and becomes a generic 500, with details only in the logs.
      */
-    private static RuntimeException translate(DataAccessException ex, int bookingId) {
+    static RuntimeException translate(DataAccessException ex, int bookingId) {
         String state = PgErrors.sqlState(ex);
         if (state == null) {
             return ex;

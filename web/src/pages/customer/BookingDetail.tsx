@@ -1,21 +1,32 @@
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Star } from "lucide-react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
-import { errorMessage } from "@/api/client";
-import { fetchers, type BookingDetail as Detail, type StatusChange } from "@/api/endpoints";
+import { ApiError, errorMessage } from "@/api/client";
+import { fetchers, type BookingDetail as Detail, type BookingMove, type StatusChange } from "@/api/endpoints";
 import { ErrorNote, RowSkeletons, StatusPill, statusLabel } from "@/components/common";
 import { SelectField, TextAreaField } from "@/components/form";
+import { SlotPicker } from "@/components/SlotPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { billNumber, formatDateTime, formatMoney, formatTime } from "@/lib/format";
+import { billNumber, formatDateTime, formatMoney, formatTime, indiaDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const TWO_HOURS = 2 * 60 * 60 * 1000;
 
-/** A route line: one stop for each row of booking_status_log. */
-function Timeline({ rows }: { rows: StatusChange[] }) {
+type Stop = { at: string; title: string; note?: string };
+
+/** A route line: one stop for each status change and each move, in the order they happened. */
+function Timeline({ changes, moves }: { changes: StatusChange[]; moves: BookingMove[] }) {
+  const rows: Stop[] = [
+    ...changes.map((c) => ({ at: c.changedAt, title: statusLabel(c.newStatus), note: c.remarks })),
+    ...moves.map((m) => ({
+      at: m.changedAt,
+      title: `Moved to ${formatDateTime(m.newStart)}`,
+      note: `From ${formatDateTime(m.oldStart)}`,
+    })),
+  ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
   return (
     <ol className="grid">
       {rows.map((row, i) => {
@@ -27,9 +38,9 @@ function Timeline({ rows }: { rows: StatusChange[] }) {
               aria-hidden
               className={cn("absolute top-1.5 left-0 size-3.5 border-2 border-auto-green", latest ? "bg-auto-green" : "bg-card")}
             />
-            <span className="font-semibold">{statusLabel(row.newStatus)}</span>
-            <span className="text-sm text-ink-soft">{formatDateTime(row.changedAt)}</span>
-            {row.remarks && <span className="text-sm">{row.remarks}</span>}
+            <span className="font-semibold">{row.title}</span>
+            <span className="text-sm text-ink-soft">{formatDateTime(row.at)}</span>
+            {row.note && <span className="text-sm">{row.note}</span>}
           </li>
         );
       })}
@@ -113,6 +124,51 @@ function PayForm({ id, amount, close }: { id: number; amount: number; close: () 
   );
 }
 
+function MoveForm({ id, currentStart, close }: { id: number; currentStart: string; close: () => void }) {
+  const client = useQueryClient();
+  const [picked, setPicked] = useState<string>();
+  const slots = useQuery({ queryKey: ["slots", "move", id], queryFn: () => fetchers.moveSlots(id, indiaDate(), 14) });
+  const start = slots.data?.some((s) => s.start === picked) ? picked : undefined;
+
+  // Retrying the same move reuses its key, so a dropped response can't move the booking twice.
+  const attempt = useRef<{ start: string; key: string } | null>(null);
+  const move = useMutation({
+    mutationFn: (newStart: string) => {
+      if (attempt.current?.start !== newStart) attempt.current = { start: newStart, key: crypto.randomUUID() };
+      return fetchers.reschedule(id, { newStart, expectedStart: currentStart }, attempt.current.key);
+    },
+    onSuccess: (moved) => {
+      toast.success(`Moved to ${formatDateTime(moved.scheduledStart)}.`);
+      client.invalidateQueries({ queryKey: ["booking", id] });
+      client.invalidateQueries({ queryKey: ["bookings"] });
+      client.invalidateQueries({ queryKey: ["slots"] });
+      close();
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === "slot-taken") client.invalidateQueries({ queryKey: ["slots"] });
+      toast.error(errorMessage(error));
+    },
+  });
+
+  if (slots.isPending) return <RowSkeletons rows={2} className="h-12" />;
+  if (slots.isError) return <ErrorNote error={slots.error} onRetry={() => slots.refetch()} />;
+  if (slots.data.length === 0) return <p>There's no other free time for this job in the next two weeks.</p>;
+  return (
+    <form
+      className="grid min-w-0 gap-4"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (start) move.mutate(start);
+      }}
+    >
+      <SlotPicker slots={slots.data} value={start} onChange={setPicked} />
+      <Button type="submit" disabled={!start || move.isPending}>
+        {move.isPending ? "Moving…" : start ? `Move to ${formatDateTime(start)}` : "Choose a time"}
+      </Button>
+    </form>
+  );
+}
+
 function CancelForm({ id, close }: { id: number; close: () => void }) {
   const [reason, setReason] = useState("");
   const cancel = useAction(id, () => fetchers.cancel(id, reason.trim()), "Booking cancelled.", close);
@@ -188,16 +244,31 @@ function Actions({ detail, now }: { detail: Detail; now: number }) {
         )}
         {open &&
           (tooLate ? (
-            <Button variant="outline" disabled>
-              Cancel
-            </Button>
+            <>
+              <Button variant="outline" disabled>
+                Move
+              </Button>
+              <Button variant="outline" disabled>
+                Cancel
+              </Button>
+            </>
           ) : (
-            <ActionDialog label="Cancel" variant="outline" title="Cancel this booking?" description="Any payment you made will be refunded.">
-              {(close) => <CancelForm id={id} close={close} />}
-            </ActionDialog>
+            <>
+              <ActionDialog
+                label="Move"
+                variant="outline"
+                title="Move this booking"
+                description={`It's now ${formatDateTime(b.scheduledStart)}. The price stays the same.`}
+              >
+                {(close) => <MoveForm id={id} currentStart={b.scheduledStart} close={close} />}
+              </ActionDialog>
+              <ActionDialog label="Cancel" variant="outline" title="Cancel this booking?" description="Any payment you made will be refunded.">
+                {(close) => <CancelForm id={id} close={close} />}
+              </ActionDialog>
+            </>
           ))}
       </div>
-      {open && tooLate && <p className="text-sm text-ink-soft">Bookings can't be cancelled within 2 hours of the start.</p>}
+      {open && tooLate && <p className="text-sm text-ink-soft">Bookings can't be moved or cancelled within 2 hours of the start.</p>}
     </div>
   );
 }
@@ -221,7 +292,8 @@ export default function BookingDetail() {
     );
   }
 
-  const { booking: b, items, timeline } = query.data;
+  // The web app can go live a few minutes before the API that sends moves.
+  const { booking: b, items, timeline, moves = [] } = query.data;
   return (
     <div className="wrap grid gap-6 py-8 md:py-12">
       <Link to="/bookings" className="inline-flex items-center gap-1 text-sm font-medium">
@@ -290,7 +362,7 @@ export default function BookingDetail() {
           <h2 id="timeline-heading" className="text-3xl">
             What's happened
           </h2>
-          <Timeline rows={timeline} />
+          <Timeline changes={timeline} moves={moves} />
         </section>
       </div>
     </div>
