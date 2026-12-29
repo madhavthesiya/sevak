@@ -15,7 +15,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from pydantic.alias_generators import to_camel
 
-from sevak_agent.chat import ChatProblem, ChatService
+from sevak_agent.chat import DEFAULT, ChatProblem, ChatService, Setup
 from sevak_agent.config import Settings
 from sevak_agent.model import Model, from_settings
 from sevak_agent.sevak import SevakApi, SevakError, SevakUnreachable
@@ -44,13 +44,14 @@ def create_app(
     settings: Settings | None = None,
     model: Model | None = None,
     sevak_transport: httpx.BaseTransport | None = None,
+    setup: Setup = DEFAULT,
 ) -> FastAPI:
     """Tests pass their own settings, a scripted model and a transport that can fail on purpose."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     settings = settings or Settings.from_environment()
     store = Store(settings.database_url)
     sevak = SevakApi(settings.sevak_api_url, settings.agent_secret, sevak_transport)
-    chat = ChatService(settings, store, sevak, model or from_settings(settings))
+    chat = ChatService(settings, store, sevak, model or from_settings(settings), setup)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:

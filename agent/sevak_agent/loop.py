@@ -74,7 +74,9 @@ def run(
 
 
 def _final_text(reply: Reply) -> str:
-    return CUT_OFF if reply.finish == "length" or not reply.text else reply.text.translate(PLAIN)
+    if reply.finish == "length" or not reply.text:
+        return CUT_OFF
+    return reply.text.translate(PLAIN).replace("**", "")  # The chat shows plain text, not Markdown.
 
 
 def _say(text: str) -> dict:

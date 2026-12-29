@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 from evals import world
+from evals.faults import Faulty, busy, never_arrives, reply_lost, server_error
 from tests.conftest import ScriptedModel, say, use
-from tests.faults import Faulty, busy, never_arrives, reply_lost, server_error
 
 CARD = say("Please check the card and press the button.")
 
