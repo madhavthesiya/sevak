@@ -30,6 +30,7 @@ Write the loop by hand: [`loop.py`](../../agent/sevak_agent/loop.py), under 100 
 - Limits are plain code: calls to the AI service are counted in the database before each one, so the free quota can't be overrun by many chats at once.
 - The tests replace only the model. The API, the database and the network calls are real, and CI needs no key.
 - Changing the model is one setting. The two were compared on the same cases before one was chosen.
+- "The same format" is not the same behaviour. Gemini obeys only the last system message and drops earlier ones without an error, so for a while it ran without SEVAK's rules, and invented a cancellation fee. The development cases showed it; the scripted tests could not. Everything SEVAK says is now one message ([`model.py`](../../agent/sevak_agent/model.py)).
 - Streaming, parallel agents and tracing would have to be built. A chat about one customer's bookings needs none of them.
 
 ## Alternatives considered

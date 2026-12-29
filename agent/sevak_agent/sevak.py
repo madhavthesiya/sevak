@@ -77,7 +77,7 @@ class CustomerApi:
 
     def search(self, service: str | None, city: str | None) -> list[dict]:
         params = {name: value for name, value in {"service": service, "city": city}.items() if value}
-        return self._call("GET", "/providers", params=params | {"limit": 10})["data"]
+        return self._call("GET", "/providers", params=params | {"limit": 100})["data"]
 
     def provider(self, provider_id: int) -> dict:
         return self._call("GET", f"/providers/{provider_id}")

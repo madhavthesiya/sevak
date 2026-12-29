@@ -217,12 +217,14 @@ def test_finding_a_provider_and_their_free_times(agent, db, aarav):
             ("find_providers", {"service": "fan"}),
             ("get_price_and_times", {"provider_id": 1, "items": items, "from_date": day}),
             ("find_providers", {"service": "piano"}),
+            ("find_providers", {"name": "ravi"}),
         ),
         say("Ravi"),
     )
     ask(agent(model), aarav)
-    found, price, nothing = [json.loads(m["content"]) for m in model.seen[-1] if m["role"] == "tool"]
+    found, price, nothing, by_name = [json.loads(m["content"]) for m in model.seen[-1] if m["role"] == "tool"]
     ravi = found["found"][0]
+    assert by_name["found"] == [ravi]
     assert ravi["name"] == "Ravi Kumar" and ravi["working_hours"]["Monday"] == "09:00-13:00, 14:00-18:00"
     assert ravi["services"][0]["options"][0] == {"option_id": 1, "name": "Standard", "price": 200, "minutes": 30}
     assert (price["total"], price["minutes"]) == (400, 60)

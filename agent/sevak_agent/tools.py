@@ -142,8 +142,12 @@ def get_booking(turn: Turn, booking_id: int) -> Any:
     }
 
 
-def find_providers(turn: Turn, service: str | None = None, city: str | None = None) -> Any:
+def find_providers(
+    turn: Turn, service: str | None = None, city: str | None = None, name: str | None = None
+) -> Any:
     offers = turn.api.search(service, city)
+    if name:
+        offers = [offer for offer in offers if name.casefold() in offer["providerName"].casefold()]
     if not offers:
         catalogue = sorted({f"{o['serviceName']} ({o['cityName']})" for o in turn.api.search(None, None)})
         return {"found": [], "services_offered_anywhere": catalogue}
@@ -278,6 +282,7 @@ READ_TOOLS = [
         {
             "service": {"type": "string", "description": "One word of the service, such as fan or cleaning"},
             "city": {"type": "string"},
+            "name": {"type": "string", "description": "The provider's name or part of it, such as Ravi"},
         },
         find_providers,
     ),
