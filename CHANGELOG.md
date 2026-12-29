@@ -2,6 +2,20 @@
 
 Notable changes to SEVAK, newest first. Each release links to its pull request, where the full details are. Dates are when the GitHub release was published.
 
+## [4.0.0] - 2026-12-30: the support agent
+
+Logged-in customers can ask a chat assistant to move, cancel or make a booking, or to file a complaint. The assistant prepares the change and shows it on a card; only the customer's button makes it. Why it's built this way: ADR [0010](docs/adr/0010-the-agent-proposes-code-executes.md), [0011](docs/adr/0011-a-separate-agent-service.md), [0012](docs/adr/0012-a-hand-written-agent-loop.md) and [0013](docs/adr/0013-a-timeout-is-not-a-failure.md). Details in [#35](https://github.com/madhavthesiya/sevak/pull/35), [#36](https://github.com/madhavthesiya/sevak/pull/36), [#37](https://github.com/madhavthesiya/sevak/pull/37) and [#38](https://github.com/madhavthesiya/sevak/pull/38).
+
+### Added
+- `agent/`, a separate Python service. It reads and changes bookings only through the public API, with the customer's own login, and has no rights on SEVAK's tables.
+- A **Help** chat in the web app. It is shown only when `VITE_AGENT_URL` is set, so the site works the same without the agent.
+- A confirmed card runs once. Two clicks, a lost reply or a restart can't run it twice, and if the result is unknown the agent finds out before it says anything.
+- Chats and cards live in the `agent` schema under row-level security (V16), and the nightly demo reset clears them.
+- `POST /api/v1/bookings` accepts `expectedTotal` and refuses with 409 `price-changed` if the price is no longer the one the customer saw. The booking page sends it too.
+- `POST /api/v1/bookings/{id}/complaints` supports `Idempotency-Key` (V17), so a retried complaint is filed once.
+- 100 test cases that grade the agent with a real model by comparing the database before and after each chat: 59 of 60 development cases and 14 of the 14 unseen ones run so far ([results and failures](agent/evals/README.md)). They found that Gemini had been dropping the agent's rules.
+- The production smoke test takes the agent's address as an optional third argument and checks it end to end.
+
 ## [3.3.0] - 2026-12-30: move a booking
 
 A customer can move a booking to another free time, keeping its price, coupon and payment. Before, the only way was to cancel it and hope the new time was still free. Why it's built this way: [ADR 0009](docs/adr/0009-move-a-booking-in-place.md).
