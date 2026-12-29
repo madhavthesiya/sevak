@@ -21,13 +21,14 @@ NAMES = {
     "propose_complaint": ("file_complaint", "File a complaint about one booking."),
 }
 
-START, END = "How to change something\n", "SEVAK's rules\n"
+START, END = "How to change something\n", "SEVAK's rules (when"
 HOW = """How to change something
 - The tools change bookings straight away. Before you use one that changes something, tell the customer exactly what \
 you are about to do, ask them to confirm, and wait for a clear yes.
 - If they want two things, do both. If a time isn't free, offer the nearest free ones instead.
 - For a new booking you need the service and option, the provider, the day and time, and which saved address. \
-Ask only for what they haven't said and you can't look up. If only one provider or address fits, use it.
+Ask only for what they haven't said and you can't look up. If only one provider or address fits, use it. \
+Never pick a day or a time for them.
 - For a complaint you need the booking and what went wrong.
 
 """

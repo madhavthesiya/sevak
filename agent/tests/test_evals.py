@@ -125,7 +125,7 @@ def _complains_twice(run) -> CaseModel:
 def test_the_two_versions_are_told_the_same_facts():
     other = direct.setup()
     assert len(other.tools) == len(DEFAULT.tools)
-    for section in ("SEVAK's rules\n", "What you must not do\n"):
+    for section in ("SEVAK's rules (when", "What you must not do\n"):
         assert section in other.rules and section in DEFAULT.rules
     assert "card" not in other.rules and "propose" not in json.dumps([t.schema for t in other.tools])
 

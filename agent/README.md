@@ -22,11 +22,11 @@ Why it is built this way: [the agent proposes, code executes](../docs/adr/0010-t
 
 ## Run it
 
-Needs [uv](https://docs.astral.sh/uv/), the SEVAK API and its database running, and a free key from [Groq](https://console.groq.com) or [Google AI Studio](https://aistudio.google.com).
+Needs [uv](https://docs.astral.sh/uv/), the SEVAK API and its database running, and a free key from [Google AI Studio](https://aistudio.google.com) or [Groq](https://console.groq.com).
 
 ```bash
 cd agent
-export SEVAK_AGENT_GROQ_KEY=...            # or SEVAK_AGENT_GEMINI_KEY with SEVAK_AGENT_MODEL=gemini:gemini-3.5-flash-lite
+export SEVAK_AGENT_GEMINI_KEY=...          # or SEVAK_AGENT_GROQ_KEY with SEVAK_AGENT_MODEL=groq:openai/gpt-oss-120b
 uv run uvicorn main:app --port 8090
 ```
 
@@ -36,7 +36,7 @@ Then start the web app with `VITE_AGENT_URL=http://localhost:8090`. Without that
 |---|---|---|
 | `SEVAK_API_URL` | `http://localhost:8080` | |
 | `SEVAK_AGENT_DATABASE_URL` | the local database, as `sevak_agent` | |
-| `SEVAK_AGENT_MODEL` | `groq:openai/gpt-oss-120b` | `groq:<model>` or `gemini:<model>` |
+| `SEVAK_AGENT_MODEL` | `gemini:gemini-3.5-flash-lite` | `groq:<model>` or `gemini:<model>` |
 | `SEVAK_AGENT_GROQ_KEY`, `SEVAK_AGENT_GEMINI_KEY` | none | Only the one for the chosen model |
 | `SEVAK_AGENT_SECRET` | none | The same value as in the API, so each customer has their own rate limit there |
 | `SEVAK_AGENT_ORIGINS` | `http://localhost:5173` | Web addresses that may call it, comma-separated |
@@ -55,3 +55,21 @@ SEVAK_RATE_LIMIT_STRICT_PER_MINUTE=100000 SEVAK_RATE_LIMIT_GENERAL_PER_MINUTE=10
   java -jar api/target/sevak-api-*.jar &
 cd agent && uv run pytest
 ```
+
+## Measure it
+
+The tests above check the code around the model. These 100 cases check the model: whether a customer who writes a normal, vague or malicious message ends up with exactly the right change in the database. They need a real key and use its quota.
+
+```bash
+cd agent
+uv run python -m evals.run dev                        # 60 cases for improving the prompt
+uv run python -m evals.run unseen                     # 40 cases for the final number, never used to change it
+uv run python -m evals.run dev --only d07,d31         # just these
+uv run python -m evals.run unseen --version direct    # version A: the tools change bookings without a card
+uv run python -m evals.report                         # the results as Markdown
+```
+
+A run stops cleanly when the day's quota is used up, and the same command carries on the next day. It refuses to add to results made with another model, prompt or set of tools. What each case contains: [evals/cases](evals/cases/README.md).
+
+> [!NOTE]
+> Run nothing else against that database meanwhile. A case is graded by comparing the whole database before and after the chat, so a second program's booking counts as the agent's mistake.

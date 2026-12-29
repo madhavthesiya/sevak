@@ -28,7 +28,7 @@ class Settings:
         return Settings(
             sevak_api_url=env.get("SEVAK_API_URL", "http://localhost:8080").rstrip("/"),
             database_url=env.get("SEVAK_AGENT_DATABASE_URL", LOCAL_DATABASE),
-            model=env.get("SEVAK_AGENT_MODEL", "groq:openai/gpt-oss-120b"),
+            model=env.get("SEVAK_AGENT_MODEL", "gemini:gemini-3.5-flash-lite"),
             groq_key=env.get("SEVAK_AGENT_GROQ_KEY", ""),
             gemini_key=env.get("SEVAK_AGENT_GEMINI_KEY", ""),
             agent_secret=env.get("SEVAK_AGENT_SECRET", ""),

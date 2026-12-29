@@ -35,7 +35,7 @@ LOCAL_DATABASE = "postgresql://sevak_agent:sevak-agent-dev-only@127.0.0.1:55432/
 
 def fingerprint(setup: Setup) -> str:
     """Changes with any change to the prompt or to what the model is told about the tools."""
-    told = setup.rules + json.dumps([tool.schema for tool in setup.tools], sort_keys=True)
+    told = setup.version + setup.rules + json.dumps([tool.schema for tool in setup.tools], sort_keys=True)
     return hashlib.sha256(told.encode()).hexdigest()[:10]
 
 
