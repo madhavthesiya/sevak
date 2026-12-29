@@ -18,7 +18,7 @@ class Settings:
     agent_secret: str = field(default="", repr=False)
     allowed_origins: tuple[str, ...] = ("http://localhost:5173",)
     # Requests to the AI service per day, for all customers together. Keep it below the free quota.
-    daily_requests: int = 80
+    daily_requests: int = 400
     messages_per_hour: int = 20
 
     @staticmethod
@@ -33,6 +33,6 @@ class Settings:
             gemini_key=env.get("SEVAK_AGENT_GEMINI_KEY", ""),
             agent_secret=env.get("SEVAK_AGENT_SECRET", ""),
             allowed_origins=tuple(o.strip().rstrip("/") for o in origins.split(",") if o.strip()),
-            daily_requests=int(env.get("SEVAK_AGENT_DAILY_REQUESTS", "80")),
+            daily_requests=int(env.get("SEVAK_AGENT_DAILY_REQUESTS", "400")),
             messages_per_hour=int(env.get("SEVAK_AGENT_MESSAGES_PER_HOUR", "20")),
         )

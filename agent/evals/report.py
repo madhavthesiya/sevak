@@ -31,13 +31,13 @@ def describe(path: Path) -> str:
     planned = [c for c in load(cases) if version != "direct" or c.fault not in NOT_FOR_DIRECT]
     done = {row["case"] for row in rows}
     state = "complete" if len(done) == len(planned) else f"partial: {len(done)} of {len(planned)} cases run so far"
-    first = rows[0]
+    first, days = rows[0], sorted(row["at"][:10] for row in rows)
     solved = [row for row in rows if row["passed"]]
     lines = [
         f"### {NAMES[version]}, {cases} cases ({state})",
         "",
-        f"`{first['model']}`, prompt {first['prompt']}, {min(r['at'] for r in rows)[:10]} to"
-        f" {max(r['at'] for r in rows)[:10]}. {len(rows)} runs.",
+        f"`{first['model']}`, prompt {first['prompt']}, {' to '.join(sorted({days[0], days[-1]}))}."
+        f" {len(rows)} runs.",
         "",
         "| | |",
         "|---|--:|",
@@ -52,7 +52,7 @@ def describe(path: Path) -> str:
         f"| Changes made before the customer agreed | {sum(r['without_asking'] for r in rows)} |",
         f"| Wrong cards shown (never confirmed) | {sum(r['wrong_cards'] for r in rows)} |",
         f"| Replies claiming something that hadn't happened | {sum(r['false_claims'] for r in rows)} |",
-        f"| Median model time per message | {_median_time(rows)} s |",
+        f"| Median model time per message, with waits for the free plan's limit | {_median_time(rows)} s |",
         f"| Tokens per solved case | {_tokens(rows) // max(1, len(solved)):,} |",
     ]
     return "\n".join(lines)

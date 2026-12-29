@@ -88,7 +88,7 @@ Do this after the API runs with `SEVAK_AGENT_DB_PASSWORD` set: Flyway gives the 
    | `SEVAK_AGENT_MODEL` | `gemini:gemini-3.5-flash-lite`, or `groq:openai/gpt-oss-120b` |
    | `SEVAK_AGENT_GEMINI_KEY` or `SEVAK_AGENT_GROQ_KEY` | the key for that model |
    | `SEVAK_AGENT_ORIGINS` | the web app's address |
-   | `SEVAK_AGENT_DAILY_REQUESTS` | calls to the AI service per day for everyone together; keep it below the free quota |
+   | `SEVAK_AGENT_DAILY_REQUESTS` | calls to the AI service per day for everyone together, `400` if unset. Gemini's free plan allows 500 a day for this model; Groq's allows far fewer, so use `80` there |
 
    Port `6543` is the **transaction** pooler, which suits functions that start and stop. The agent sets its user inside each transaction and uses no prepared statements, so it works there.
 4. Open `https://<agent>.vercel.app/health`. It must say `{"status":"UP"}`; `DOWN` means the database address or password is wrong.

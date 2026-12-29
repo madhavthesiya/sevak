@@ -40,7 +40,7 @@ Then start the web app with `VITE_AGENT_URL=http://localhost:8090`. Without that
 | `SEVAK_AGENT_GROQ_KEY`, `SEVAK_AGENT_GEMINI_KEY` | none | Only the one for the chosen model |
 | `SEVAK_AGENT_SECRET` | none | The same value as in the API, so each customer has their own rate limit there |
 | `SEVAK_AGENT_ORIGINS` | `http://localhost:5173` | Web addresses that may call it, comma-separated |
-| `SEVAK_AGENT_DAILY_REQUESTS` | `80` | Calls to the AI service per day, for everyone together |
+| `SEVAK_AGENT_DAILY_REQUESTS` | `400` | Calls to the AI service per day, for everyone together; a message takes about three. Gemini's free plan allows 500 for this model |
 | `SEVAK_AGENT_MESSAGES_PER_HOUR` | `20` | Per customer |
 
 ## Test it
