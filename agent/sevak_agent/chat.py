@@ -1,6 +1,7 @@
 """One message from the customer, from limits to the saved reply."""
 
 import logging
+from dataclasses import dataclass
 from uuid import UUID
 
 from sevak_agent import loop, prompt
@@ -10,7 +11,7 @@ from sevak_agent.model import Model, ModelBusy
 from sevak_agent.proposals import PROPOSAL_TOOLS
 from sevak_agent.sevak import CustomerApi, SevakApi
 from sevak_agent.store import AlreadyAnswering, Conversation, Store
-from sevak_agent.tools import READ_TOOLS, Toolbox, Turn, open_bookings, short_address
+from sevak_agent.tools import READ_TOOLS, Tool, Toolbox, Turn, open_bookings, short_address
 
 log = logging.getLogger("sevak_agent")
 
@@ -22,6 +23,18 @@ HANDED_OVER = (
     "SEVAK is a demo project, so nobody is on duty to reply. "
     "You can still manage your bookings yourself on the My bookings page."
 )
+
+
+@dataclass(frozen=True)
+class Setup:
+    """What the model is given. The evals swap it to compare versions."""
+
+    tools: list[Tool]
+    rules: str
+    version: str
+
+
+DEFAULT = Setup([*READ_TOOLS, *PROPOSAL_TOOLS], prompt.RULES, prompt.VERSION)
 
 
 class ChatProblem(Exception):
@@ -43,12 +56,13 @@ def not_found() -> ChatProblem:
 
 
 class ChatService:
-    def __init__(self, settings: Settings, store: Store, sevak: SevakApi, model: Model):
+    def __init__(self, settings: Settings, store: Store, sevak: SevakApi, model: Model, setup: Setup = DEFAULT):
         self._settings = settings
         self._store = store
         self._sevak = sevak
         self._model = model
-        self._toolbox = Toolbox([*READ_TOOLS, *PROPOSAL_TOOLS])
+        self._setup = setup
+        self._toolbox = Toolbox(setup.tools)
         self._actions = Actions(store)
 
     def customer(self, token: str) -> tuple[CustomerApi, dict]:
@@ -89,7 +103,7 @@ class ChatService:
         if conversation_id is None:
             addresses = [short_address(row) for row in api.addresses()]
             context = prompt.context(me["fullName"], open_bookings(api), addresses)
-            conversation_id = self._store.start(user_id, self._model.name, prompt.VERSION, context)
+            conversation_id = self._store.start(user_id, self._model.name, self._setup.version, context)
         else:
             self._actions.settle(api, user_id, conversation_id)  # So the model knows how they ended.
         conversation = self._load(user_id, conversation_id)
@@ -103,7 +117,7 @@ class ChatService:
                 self._model,
                 self._toolbox,
                 turn,
-                [{"role": "system", "content": prompt.RULES}, *conversation.messages, question],
+                [{"role": "system", "content": self._setup.rules}, *conversation.messages, question],
                 steps.append,
                 self._count_request,
             )

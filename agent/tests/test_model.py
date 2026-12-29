@@ -5,7 +5,7 @@ import httpx
 import pytest
 
 from sevak_agent.config import Settings
-from sevak_agent.model import ChatCompletionsModel, ModelBusy
+from sevak_agent.model import ChatCompletionsModel, ModelBusy, allow_null, one_system_message
 
 ANSWER = {
     "choices": [
@@ -47,6 +47,42 @@ def test_keeps_a_tool_call_whole_including_the_signature_gemini_puts_in_it():
     body = {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [call]}}]}
     reply, _ = ask(httpx.Response(200, json=body))
     assert reply.message == {"role": "assistant", "content": "", "tool_calls": [call]}
+
+
+def test_sends_one_system_message_because_gemini_drops_all_but_the_last():
+    def system(text: str) -> dict:
+        return {"role": "system", "content": text}
+
+    asked, card, thanks = (
+        {"role": "user", "content": "Cancel it"},
+        {"role": "assistant", "content": "Please check the card."},
+        {"role": "user", "content": "Thanks"},
+    )
+    sent = one_system_message([system("Rules"), system("Data"), asked, card, system("SEVAK event: done"), thanks])
+    assert sent == [
+        system("Rules\n\nData\n\n(After the customer's message 1) SEVAK event: done"),
+        asked,
+        card,
+        thanks,
+    ]
+
+
+def test_groq_may_send_null_for_optional_arguments_only():
+    line = {
+        "type": "object",
+        "properties": {"id": {"type": "integer"}, "n": {"type": "integer"}},
+        "required": ["id"],
+    }
+    given = {
+        "type": "object",
+        "properties": {"coupon": {"type": "string"}, "items": {"type": "array", "items": line}},
+        "required": ["items"],
+    }
+    sent = allow_null([{"function": {"parameters": given}}])[0]["function"]["parameters"]["properties"]
+    assert sent["coupon"] == {"type": ["string", "null"]}
+    assert sent["items"]["type"] == "array"
+    assert sent["items"]["items"]["properties"] == {"id": {"type": "integer"}, "n": {"type": ["integer", "null"]}}
+    assert given["properties"]["coupon"] == {"type": "string"}
 
 
 def test_waits_as_long_as_the_service_asks(no_waiting: list[float]):
