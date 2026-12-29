@@ -16,6 +16,7 @@ import com.sevak.api.common.PgErrors;
 import com.sevak.api.common.UnprocessableException;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.util.OptionalInt;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,9 +28,11 @@ public class BookingService {
     private static final Duration CUSTOMER_CANCEL_CUTOFF = Duration.ofHours(2);
 
     private final BookingRepository repo;
+    private final IdempotencyKeys keys;
 
-    public BookingService(BookingRepository repo) {
+    public BookingService(BookingRepository repo, IdempotencyKeys keys) {
         this.repo = repo;
+        this.keys = keys;
     }
 
     @Transactional
@@ -143,9 +146,14 @@ public class BookingService {
     }
 
     @Transactional
-    public ComplaintCreated complain(CurrentUser user, int bookingId, ComplaintRequest request) {
+    public ComplaintCreated complain(CurrentUser user, int bookingId, ComplaintRequest request, String idempotencyKey) {
         requireParty(user, bookingId);
+        OptionalInt earlier = keys.claim(user.userId(), idempotencyKey, "complain " + bookingId + " " + request);
+        if (earlier.isPresent()) {
+            return new ComplaintCreated(earlier.getAsInt(), "open");
+        }
         int id = repo.insertComplaint(bookingId, request.subject(), request.description(), user.userId());
+        keys.attachComplaint(user.userId(), idempotencyKey, id);
         return new ComplaintCreated(id, "open");
     }
 

@@ -1738,7 +1738,7 @@
           "4. Bookings"
         ],
         "summary": "Raise a complaint",
-        "description": "Either the customer or the provider of the booking.",
+        "description": "Either the customer or the provider of the booking. Send an Idempotency-Key to retry safely.",
         "operationId": "complain",
         "parameters": [
           {
@@ -1748,6 +1748,17 @@
             "schema": {
               "type": "integer",
               "format": "int32"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Any unique value for this attempt",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "minLength": 0
             }
           }
         ],
@@ -5546,6 +5557,10 @@
             "type": "string",
             "maxLength": 1000,
             "minLength": 0
+          },
+          "expectedTotal": {
+            "type": "number",
+            "description": "The total the customer was shown. If it has changed, nothing is booked: 409 price-changed."
           }
         },
         "required": [

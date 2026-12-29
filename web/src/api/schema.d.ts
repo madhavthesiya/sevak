@@ -366,7 +366,7 @@ export interface paths {
         put?: never;
         /**
          * Raise a complaint
-         * @description Either the customer or the provider of the booking.
+         * @description Either the customer or the provider of the booking. Send an Idempotency-Key to retry safely.
          */
         post: operations["complain"];
         delete?: never;
@@ -1166,6 +1166,8 @@ export interface components {
             scheduledStart: string;
             items: components["schemas"]["BookingItemRequest"][];
             specialInstructions?: string;
+            /** @description The total the customer was shown. If it has changed, nothing is booked: 409 price-changed. */
+            expectedTotal?: number;
         };
         EarningsByMethod: {
             paymentMethod?: string;
@@ -2889,7 +2891,10 @@ export interface operations {
     complain: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Any unique value for this attempt */
+                "Idempotency-Key"?: string;
+            };
             path: {
                 id: number;
             };

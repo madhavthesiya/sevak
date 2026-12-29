@@ -294,3 +294,117 @@ def test_a_busy_api_is_tried_again_and_then_reported(agent, db, aarav, booking, 
     client = agent(ScriptedModel(cancel(booking), CARD), Faulty(busy, times=3))
     assert confirm(client, aarav, propose(client, aarav))["state"] == "failed"
     assert state_of(db, booking) == ("confirmed", "15:00", 1)
+
+
+# ── New bookings and complaints ─────────────────────────────
+
+FAN = [{"service_id": 1, "option_id": 1}]
+
+
+def book(**changes):
+    request = {"provider_id": 1, "items": FAN, "start": local("tue1 11:00"), "address_id": 1}
+    return use(("propose_booking", request | changes))
+
+
+def bookings(db) -> list[dict]:
+    return db.execute(
+        "SELECT booking_id, status, location_id, total_amount, special_instructions FROM bookings"
+        " WHERE customer_id = 1 ORDER BY booking_id"
+    ).fetchall()
+
+
+def complaints(db, booking_id: int) -> list[dict]:
+    return db.execute(
+        "SELECT subject, description, raised_by, status FROM complaints WHERE booking_id = %s", (booking_id,)
+    ).fetchall()
+
+
+def test_a_booking_is_made_as_the_card_says(agent, db, aarav):
+    client = agent(ScriptedModel(book(notes="Ring the bell twice"), CARD))
+    card = propose(client, aarav)
+    rows = {row["label"]: row["value"] for row in card["card"]["rows"]}
+    assert rows["Service"] == "Fan Installation (Standard)" and rows["With"] == "Ravi Kumar"
+    assert rows["When"].endswith("11:00 AM") and rows["Where"].startswith("Home: ")
+    assert (rows["Notes"], rows["Price"]) == ("Ring the bell twice", "₹200.00")
+    assert bookings(db) == []
+
+    assert "It is confirmed once they accept" in confirm(client, aarav, card)["message"]
+    [made] = bookings(db)
+    assert (made["status"], made["location_id"], made["total_amount"]) == ("pending", 1, 200)
+    assert made["special_instructions"] == "Ring the bell twice"
+
+
+def test_a_coupon_shows_on_the_card(agent, db, aarav):
+    clean = [{"service_id": 3, "option_id": 3}]
+    model = ScriptedModel(book(provider_id=2, items=clean, start=local("wed1 09:00"), coupon="newuser25"), CARD)
+    card = propose(agent(model), aarav)
+    assert card["card"]["rows"][-1]["value"] == "₹1,125.00 (₹375.00 off with NEWUSER25)"
+
+
+@pytest.mark.parametrize(
+    ("changes", "problem"),
+    [
+        ({"address_id": 3}, "isn't one of the customer's saved addresses"),
+        ({"items": [{"service_id": 1}]}, "Fan Installation needs one of these options: 1 Standard"),
+        ({"items": [{"service_id": 4}]}, "doesn't offer service 4"),
+        ({"start": "2020-01-07T10:00"}, "is in the past"),
+        ({"start": local("tue1 03:00")}, "isn't free. Free start times that day: 09:00-17:30"),
+        ({"coupon": "NOSUCH"}, "coupon is invalid"),
+        ({"start": "tomorrow"}, "Times look like"),
+    ],
+)
+def test_no_card_for_a_booking_that_would_be_refused(agent, db, aarav, changes, problem):
+    model = ScriptedModel(book(**changes), say("Sorry"))
+    chat = agent(model).post("/chat", headers=aarav, json={"message": "Go"}).json()
+    assert problem in model.last_tool_result()["error"]
+    assert not any(m["actions"] for m in chat["messages"])
+
+
+def test_a_price_that_changed_after_the_card_books_nothing(agent, db, aarav):
+    kitchen = [{"service_id": 4}]
+    client = agent(ScriptedModel(book(provider_id=2, items=kitchen, start=local("wed1 09:00")), CARD))
+    card = propose(client, aarav)
+    db.execute("UPDATE provider_services SET price = 900 WHERE provider_id = 2 AND service_id = 4")
+    failed = confirm(client, aarav, card)
+    assert (failed["state"], failed["message"]) == (
+        "failed",
+        "The price has changed. It is now ₹900.00. Nothing was changed.",
+    )
+    assert bookings(db) == []
+
+
+@pytest.mark.parametrize("fault", [reply_lost, never_arrives, server_error])
+def test_a_booking_whose_answer_was_lost_is_made_once(agent, db, aarav, fault):
+    client = agent(ScriptedModel(book(), CARD), Faulty(fault))
+    card = propose(client, aarav)
+    assert confirm(client, aarav, card)["state"] == "unknown"
+    age(db, 3)
+    assert read(client, aarav, card)["state"] == "done"
+    assert len(bookings(db)) == 1
+
+
+@pytest.mark.parametrize("fault", [reply_lost, never_arrives])
+def test_a_complaint_whose_answer_was_lost_is_filed_once(agent, db, aarav, fault):
+    booking = world.add_booking(db, ["fan"], world.moment_of("-3d"), "completed")
+    complain = use(
+        ("propose_complaint", {"booking_id": booking, "subject": "Noisy fan", "description": "Since Monday"})
+    )
+    client = agent(ScriptedModel(complain, CARD), Faulty(fault))
+    card = propose(client, aarav)
+    assert [row["value"] for row in card["card"]["rows"]][-2:] == ["Noisy fan", "Since Monday"]
+    assert complaints(db, booking) == []
+    confirm(client, aarav, card)
+    age(db, 3)
+    assert "is filed" in read(client, aarav, card)["message"]
+    assert complaints(db, booking) == [
+        {"subject": "Noisy fan", "description": "Since Monday", "raised_by": 1, "status": "open"}
+    ]
+
+
+def test_another_time_for_the_same_job_replaces_the_card(agent, db, aarav):
+    client = agent(ScriptedModel(book(), CARD, book(start=local("tue1 15:00")), CARD))
+    old = propose(client, aarav)
+    new = propose(client, aarav, old["chat"])
+    assert confirm(client, aarav, old)["state"] == "dismissed"
+    assert confirm(client, aarav, new)["state"] == "done"
+    assert len(bookings(db)) == 1

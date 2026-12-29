@@ -198,9 +198,11 @@
 - Policy `coupon_redemptions_read` (select): using `(EXISTS (SELECT 1 FROM bookings b WHERE (b.booking_id = coupon_redemptions.booking_id)))`
 - Policy `coupon_redemptions_release` (delete): using `(EXISTS (SELECT 1 FROM bookings b WHERE (b.booking_id = coupon_redemptions.booking_id)))`
 
-**idempotency_keys**(<ins>*user_id*</ins> → users, <ins>idempotency_key</ins>, request_hash, *booking_id* → bookings, created_at)
+**idempotency_keys**(<ins>*user_id*</ins> → users, <ins>idempotency_key</ins>, request_hash, *booking_id* → bookings, created_at, *complaint_id* → complaints)
 
-- On delete: booking_id cascade; user_id cascade
+- On delete: booking_id cascade; complaint_id cascade; user_id cascade
+- Check: `(booking_id IS NULL) OR (complaint_id IS NULL)`
+- Index `idx_idempotency_complaint`: (complaint_id) where `complaint_id IS NOT NULL`
 - Row-level security: enabled and forced
 - Policy `idempotency_keys_own` (all): using `(user_id = (SELECT app_user_id()))`; check `(user_id = (SELECT app_user_id()))`
 

@@ -188,6 +188,8 @@ export default function Book() {
         scheduledStart: values.slot,
         items: values.items,
         specialInstructions: values.specialInstructions?.trim() || undefined,
+        // Never book at a price other than the one on the screen.
+        expectedTotal: quote.isPlaceholderData ? undefined : quote.data?.totalAmount,
       };
       const text = JSON.stringify(body);
       if (attempt.current?.body !== text) attempt.current = { body: text, key: crypto.randomUUID() };
@@ -204,6 +206,7 @@ export default function Book() {
         form.setValue("slot", "");
         client.invalidateQueries({ queryKey: ["slots", providerId] });
       }
+      if (error instanceof ApiError && error.code === "price-changed") client.invalidateQueries({ queryKey: ["quote", providerId] });
       toast.error(errorMessage(error));
     },
   });

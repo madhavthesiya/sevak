@@ -150,9 +150,18 @@ public class BookingController {
 
     @PostMapping("/{id}/complaints")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Raise a complaint", description = "Either the customer or the provider of the booking.")
+    @Operation(
+            summary = "Raise a complaint",
+            description =
+                    "Either the customer or the provider of the booking. Send an Idempotency-Key to retry safely.")
     public ComplaintCreated complain(
-            @AuthenticationPrincipal Jwt jwt, @PathVariable int id, @Valid @RequestBody ComplaintRequest request) {
-        return service.complain(CurrentUser.from(jwt), id, request);
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable int id,
+            @Valid @RequestBody ComplaintRequest request,
+            @Parameter(description = "Any unique value for this attempt")
+                    @RequestHeader(name = "Idempotency-Key", required = false)
+                    @Size(max = 100)
+                    String idempotencyKey) {
+        return service.complain(CurrentUser.from(jwt), id, request, idempotencyKey);
     }
 }

@@ -97,6 +97,12 @@ class CustomerApi:
         body = {"newStart": new_start, "expectedStart": expected_start}
         return self._call("POST", f"/bookings/{booking_id}/reschedule", json=body, key=key)
 
+    def book(self, request: dict, key: str) -> dict:
+        return self._call("POST", "/bookings", json=request, key=key)
+
+    def complain(self, booking_id: int, text: dict, key: str) -> dict:
+        return self._call("POST", f"/bookings/{booking_id}/complaints", json=text, key=key)
+
     def quote(self, provider_id: int, items: list[dict], coupon: str | None) -> dict:
         body = {"providerId": provider_id, "items": items, "couponCode": coupon}
         return self._call("POST", "/bookings/quote", json=body)

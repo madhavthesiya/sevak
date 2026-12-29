@@ -76,6 +76,10 @@ public class BookingCreationService {
 
         RedeemedCoupon coupon = request.couponCode() == null ? null : redeem(request.couponCode(), subtotal);
         BigDecimal discount = coupon == null ? BigDecimal.ZERO : discountFor(coupon, subtotal);
+        BigDecimal total = subtotal.subtract(discount);
+        if (request.expectedTotal() != null && request.expectedTotal().compareTo(total) != 0) {
+            throw new ConflictException("price-changed", "The price has changed. It is now ₹" + total);
+        }
 
         int bookingId = insertBooking(customer, request, coupon, start, end, subtotal, discount);
         for (int i = 0; i < lines.size(); i++) {
