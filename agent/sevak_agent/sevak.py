@@ -90,6 +90,13 @@ class CustomerApi:
         params = {"from": start, "days": days}
         return self._call("GET", f"/me/bookings/{booking_id}/reschedule-slots", params=params)
 
+    def cancel(self, booking_id: int, reason: str) -> dict:
+        return self._call("POST", f"/bookings/{booking_id}/cancel", json={"reason": reason})
+
+    def reschedule(self, booking_id: int, new_start: str, expected_start: str, key: str) -> dict:
+        body = {"newStart": new_start, "expectedStart": expected_start}
+        return self._call("POST", f"/bookings/{booking_id}/reschedule", json=body, key=key)
+
     def quote(self, provider_id: int, items: list[dict], coupon: str | None) -> dict:
         body = {"providerId": provider_id, "items": items, "couponCode": coupon}
         return self._call("POST", "/bookings/quote", json=body)

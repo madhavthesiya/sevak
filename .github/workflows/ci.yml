@@ -98,8 +98,19 @@ jobs:
         working-directory: web
         run: npx playwright install --with-deps chromium
 
+      - uses: astral-sh/setup-uv@v5
+
+      # The real agent with a model that follows fixed rules, so the chat is tested without an AI key.
+      - name: Start the support agent
+        working-directory: agent
+        run: |
+          nohup uv run --locked uvicorn tests.scripted:app --port 8090 > agent.log 2>&1 &
+          timeout 60 sh -c 'until curl -sf http://localhost:8090/health; do sleep 1; done' || (cat agent.log; exit 1)
+
       - name: End-to-end tests
         working-directory: web
+        env:
+          VITE_AGENT_URL: http://localhost:8090
         run: npx playwright test
 
       - name: Upload end-to-end report

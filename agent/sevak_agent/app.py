@@ -81,6 +81,14 @@ def create_app(
     def read(conversation_id: UUID, token: Token) -> dict:
         return chat.read(token, conversation_id)
 
+    @app.post("/actions/{action_id}/confirm")
+    def confirm(action_id: UUID, token: Token) -> dict:
+        return chat.confirm(token, action_id)
+
+    @app.post("/actions/{action_id}/dismiss")
+    def dismiss(action_id: UUID, token: Token) -> dict:
+        return chat.dismiss(token, action_id)
+
     # The same shape of error as the SEVAK API, so the web app handles both alike.
 
     @app.exception_handler(ChatProblem)

@@ -7,21 +7,24 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { ActionCard } from "@/support/ActionCard";
 import { agent, openChat, type Chat, type ChatMessage } from "@/support/agent";
 
 const MAX_LENGTH = 1000;
-const SUGGESTIONS = ["When is my next booking?", "Can I still move my booking?", "What does kitchen cleaning cost?"];
+const SUGGESTIONS = ["When is my next booking?", "Move my next booking to another day", "What does kitchen cleaning cost?"];
 
-function Bubble({ message }: { message: ChatMessage }) {
+function Bubble({ message }: { message: Pick<ChatMessage, "from" | "text"> }) {
   const mine = message.from === "customer";
   return (
-    <li className={cn("max-w-[85%] rounded-md px-3.5 py-2.5", mine ? "ml-auto bg-ink text-white" : "border bg-card")}>
+    <div className={cn("w-fit max-w-[85%] rounded-md px-3.5 py-2.5", mine ? "ml-auto bg-ink text-white" : "border bg-card")}>
       <span className="sr-only">{mine ? "You: " : "Assistant: "}</span>
       {/* Plain text on purpose: nothing the assistant writes is ever treated as HTML or a link. */}
       <span className="break-words whitespace-pre-line">{message.text}</span>
-    </li>
+    </div>
   );
 }
+
+const actionsOf = (chat: Chat) => chat.messages.flatMap((message) => message.actions);
 
 function Conversation({ userId }: { userId: number }) {
   const client = useQueryClient();
@@ -29,7 +32,14 @@ function Conversation({ userId }: { userId: number }) {
   const [draft, setDraft] = useState("");
   const end = useRef<HTMLDivElement>(null);
 
-  const chat = useQuery({ queryKey: ["chat", id], queryFn: () => agent.read(id!), enabled: id !== undefined, retry: false });
+  const chat = useQuery({
+    queryKey: ["chat", id],
+    queryFn: () => agent.read(id!),
+    enabled: id !== undefined,
+    retry: false,
+    // Reading the chat is also what finds out how an unanswered request ended.
+    refetchInterval: ({ state }) => (state.data && actionsOf(state.data).some((a) => a.settling) ? 3000 : false),
+  });
   const show = (next?: Chat) => {
     openChat.set(userId, next?.conversationId);
     if (next) client.setQueryData(["chat", next.conversationId], next);
@@ -42,8 +52,26 @@ function Conversation({ userId }: { userId: number }) {
     // Nothing was saved, so the text goes back into the box to be sent again.
     onError: (_, text) => setDraft((current) => current || text),
   });
+  const press = useMutation({
+    mutationFn: ({ id, confirm }: { id: string; confirm: boolean }) => (confirm ? agent.confirm(id) : agent.dismiss(id)),
+    onSuccess: show,
+    // It may have gone through all the same, so show what the server has.
+    onError: () => client.invalidateQueries({ queryKey: ["chat", id] }),
+  });
+
+  // The page behind the chat shows bookings too, so load them again after each change.
+  const done = chat.data ? actionsOf(chat.data).filter((a) => a.state === "done").length : undefined;
+  const seen = useRef(done);
+  useEffect(() => {
+    if (seen.current !== undefined && done !== undefined && done > seen.current) {
+      client.invalidateQueries({ predicate: (query) => query.queryKey[0] !== "chat" });
+    }
+    seen.current = done;
+  }, [client, done]);
+
   const startOver = () => {
     send.reset();
+    press.reset();
     show(undefined);
   };
 
@@ -61,6 +89,7 @@ function Conversation({ userId }: { userId: number }) {
     const message = text.trim();
     if (!message || send.isPending) return;
     setDraft("");
+    press.reset();
     send.mutate(message);
   };
 
@@ -89,16 +118,31 @@ function Conversation({ userId }: { userId: number }) {
             )}
             <ul role="log" aria-label="Chat" className="grid gap-2.5">
               {messages.map((message, index) => (
-                <Bubble key={index} message={message} />
+                <li key={index}>
+                  <Bubble message={message} />
+                  {message.actions.map((action) => (
+                    <ActionCard
+                      key={action.id}
+                      action={action}
+                      busy={press.isPending && press.variables.id === action.id}
+                      onConfirm={() => press.mutate({ id: action.id, confirm: true })}
+                      onDismiss={() => press.mutate({ id: action.id, confirm: false })}
+                    />
+                  ))}
+                </li>
               ))}
-              {waiting !== undefined && <Bubble message={{ from: "customer", text: waiting }} />}
+              {waiting !== undefined && (
+                <li>
+                  <Bubble message={{ from: "customer", text: waiting }} />
+                </li>
+              )}
             </ul>
             <div role="status" className="mt-2.5 text-sm text-ink-soft">
               {waiting !== undefined && "Checking…"}
             </div>
-            {send.isError && (
+            {(send.isError || press.isError) && (
               <p role="alert" className="mt-1 text-sm font-medium text-danger">
-                {errorMessage(send.error)}
+                {errorMessage(send.error ?? press.error)}
               </p>
             )}
           </>
@@ -157,7 +201,7 @@ export default function SupportChat({ userId }: { userId: number }) {
       <SheetContent className="w-full gap-0 bg-paper p-0 sm:max-w-md">
         <div className="border-b bg-auto-yellow px-5 py-4 pr-12">
           <SheetTitle className="font-display text-2xl">SEVAK help</SheetTitle>
-          <SheetDescription className="text-sm text-ink">An AI assistant that can see your bookings.</SheetDescription>
+          <SheetDescription className="text-sm text-ink">An AI assistant. It changes nothing until you confirm.</SheetDescription>
         </div>
         <Conversation key={userId} userId={userId} />
       </SheetContent>

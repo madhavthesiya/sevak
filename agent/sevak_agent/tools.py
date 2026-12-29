@@ -22,7 +22,35 @@ class Turn:
 
     api: CustomerApi
     handover_reason: str | None = None
-    proposals: list[Any] = field(default_factory=list)
+    proposals: dict[str, "Proposal"] = field(default_factory=dict)  # by subject: the latest one counts
+
+    def propose(self, proposal: "Proposal") -> dict:
+        self.proposals[proposal.subject] = proposal
+        return {
+            "card_shown": True,
+            "note": "Nothing has changed yet. The customer now sees a card with these details and a button."
+            " Tell them in one sentence to check it and press the button.",
+        }
+
+
+@dataclass(frozen=True)
+class Proposal:
+    """A change the customer still has to confirm. The card is built from the API's data, never by the model."""
+
+    kind: str
+    subject: str
+    arguments: dict
+    title: str
+    rows: list[tuple[str, str]]
+    button: str
+
+    @property
+    def card(self) -> dict:
+        return {
+            "title": self.title,
+            "rows": [{"label": label, "value": value} for label, value in self.rows],
+            "button": self.button,
+        }
 
 
 @dataclass(frozen=True)

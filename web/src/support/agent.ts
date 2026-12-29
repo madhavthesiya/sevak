@@ -4,7 +4,17 @@ import { clearToken, readToken } from "@/auth/token";
 /** Where the support agent runs. Without it the chat isn't shown at all. */
 export const AGENT_URL = (import.meta.env.VITE_AGENT_URL ?? "").replace(/\/$/, "");
 
-export type ChatMessage = { from: "customer" | "assistant"; text: string };
+/** A change the assistant prepared. `settling` means its result isn't known yet, so ask again shortly. */
+export type Action = {
+  id: string;
+  kind: "cancel" | "reschedule" | "book" | "complain";
+  state: "proposed" | "dismissed" | "expired" | "executing" | "done" | "failed" | "unknown";
+  card: { title: string; rows: { label: string; value: string }[]; button: string };
+  expiresAt: string;
+  settling: boolean;
+  message: string | null;
+};
+export type ChatMessage = { from: "customer" | "assistant"; text: string; actions: Action[] };
 export type Chat = { conversationId: string; messages: ChatMessage[]; handedOver: boolean };
 
 async function request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
@@ -29,6 +39,8 @@ async function request<T>(method: "GET" | "POST", path: string, body?: unknown):
 
 export const agent = {
   send: (message: string, conversationId?: string) => request<Chat>("POST", "/chat", { message, conversationId }),
+  confirm: (actionId: string) => request<Chat>("POST", `/actions/${actionId}/confirm`),
+  dismiss: (actionId: string) => request<Chat>("POST", `/actions/${actionId}/dismiss`),
   read: (conversationId: string) => request<Chat>("GET", `/conversations/${conversationId}`),
 };
 
