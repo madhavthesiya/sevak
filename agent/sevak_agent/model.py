@@ -72,7 +72,7 @@ class ChatCompletionsModel:
     def complete(self, messages: list[dict], tools: list[dict], deadline: float) -> Reply:
         body = {
             "model": self._model,
-            "messages": messages,
+            "messages": one_system_message(messages),
             "tools": tools,
             "temperature": 0,
             "max_tokens": 1200,
@@ -97,6 +97,25 @@ class ChatCompletionsModel:
             if response.status_code != 429 and response.status_code < 500 and not unusable:
                 raise ModelBusy(f"HTTP {response.status_code}")
             wait = _next_wait(wait, response.headers.get("retry-after"), f"HTTP {response.status_code}")
+
+
+def one_system_message(messages: list[dict]) -> list[dict]:
+    """Puts everything SEVAK itself says into one system message at the start.
+
+    Gemini obeys only the last system message and drops the others without an error, so sending the rules, the
+    customer's data and later events separately would lose the rules. An event keeps its place in words. It can't
+    become a user message instead, because then a customer could write one.
+    """
+    system, chat, said = [], [], 0
+    for message in messages:
+        if message["role"] == "system":
+            system.append(
+                f"(After the customer's message {said}) {message['content']}" if said else message["content"]
+            )
+        else:
+            said += message["role"] == "user"
+            chat.append(message)
+    return [{"role": "system", "content": "\n\n".join(system)}, *chat] if system else chat
 
 
 def _next_wait(previous: float, retry_after: str | None, reason: str) -> float:
