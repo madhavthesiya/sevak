@@ -104,7 +104,7 @@ function Conversation({ userId }: { userId: number }) {
           <>
             {messages.length === 0 && waiting === undefined && (
               <div className="grid gap-3">
-                <p>Ask about your bookings, prices, free times or SEVAK's rules.</p>
+                <p>Ask about bookings and prices, or say what you'd like to book, move, cancel or complain about.</p>
                 <ul className="grid justify-items-start gap-2">
                   {SUGGESTIONS.map((text) => (
                     <li key={text}>

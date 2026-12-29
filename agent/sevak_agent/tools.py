@@ -25,10 +25,12 @@ class Turn:
     proposals: dict[str, "Proposal"] = field(default_factory=dict)  # by subject: the latest one counts
 
     def propose(self, proposal: "Proposal") -> dict:
+        replaced = proposal.subject in self.proposals
         self.proposals[proposal.subject] = proposal
         return {
             "card_shown": True,
-            "note": "Nothing has changed yet. The customer now sees a card with these details and a button."
+            "note": ("This card replaces the one you just made about the same thing. " if replaced else "")
+            + "Nothing has changed yet. The customer now sees a card with these details and a button."
             " Tell them in one sentence to check it and press the button.",
         }
 

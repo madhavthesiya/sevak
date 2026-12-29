@@ -60,9 +60,26 @@ def _reschedule(api: CustomerApi, arguments: dict, key: str) -> str:
     return f"Booking {bill_number(arguments['bookingId'])} is now on {when}."
 
 
+def _book(api: CustomerApi, arguments: dict, key: str) -> str:
+    booking = api.book(arguments, key)
+    when = times.for_people(times.parse(booking["scheduledStart"]))
+    return (
+        f"Booking {bill_number(booking['bookingId'])} for {when} is with the provider."
+        " It is confirmed once they accept, within a day."
+    )
+
+
+def _complain(api: CustomerApi, arguments: dict, key: str) -> str:
+    text = {"subject": arguments["subject"], "description": arguments["description"]}
+    filed = api.complain(arguments["bookingId"], text, key)
+    return f"Complaint {filed['complaintId']} about booking {bill_number(arguments['bookingId'])} is filed."
+
+
 KINDS = {
     "cancel": Kind(_cancel, _was_cancelled),
     "reschedule": Kind(_reschedule),
+    "book": Kind(_book),
+    "complain": Kind(_complain),
 }
 
 

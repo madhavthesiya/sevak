@@ -47,6 +47,7 @@ class ApiConcurrencyTest extends IntegrationTest {
         jdbc.update("DELETE FROM refunds WHERE payment_id IN (SELECT payment_id FROM payments WHERE booking_id IN ("
                 + mine + "))");
         jdbc.update("DELETE FROM payments WHERE booking_id IN (" + mine + ")");
+        jdbc.update("DELETE FROM complaints WHERE booking_id IN (" + mine + ")");
         jdbc.update("DELETE FROM bookings WHERE scheduled_start >= '2031-01-01'");
         jdbc.update("DELETE FROM coupons WHERE code = 'LASTONE'");
     }
@@ -221,6 +222,27 @@ class ApiConcurrencyTest extends IntegrationTest {
     }
 
     @Test
+    void theSameComplaintSentAtTheSameTimeIsFiledOnce() throws Exception {
+        String token = customer(1);
+        int id = booked(token, FIRST_TUESDAY);
+        for (int round = 0; round < ROUNDS; round++) {
+            String key = "complaint-" + round;
+            Callable<Integer> complain = () -> mvc.perform(post("/api/v1/bookings/{id}/complaints", id)
+                            .header(AUTH, token)
+                            .header("Idempotency-Key", key)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"subject\":\"Came late\"}"))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+
+            assertThat(race(complain, complain)).containsExactly(201, 201);
+        }
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM complaints WHERE booking_id = ?", Integer.class, id))
+                .isEqualTo(ROUNDS);
+    }
+
+    @Test
     void theLastCouponGoesToOneCustomer() throws Exception {
         String first = customer(1);
         String second = customer(3);
@@ -251,6 +273,9 @@ class ApiConcurrencyTest extends IntegrationTest {
         // The slot is taken, so this fails after the coupon was already claimed; everything must roll back.
         assertThat(postBooking(customer(3), body(FIRST_TUESDAY, ",\"couponCode\":\"LASTONE\""), null))
                 .isEqualTo(409);
+        // The same if the price isn't the one the customer was shown.
+        String wrongPrice = body(FIRST_TUESDAY.plusWeeks(1), ",\"couponCode\":\"LASTONE\",\"expectedTotal\":200");
+        assertThat(postBooking(customer(3), wrongPrice, null)).isEqualTo(409);
 
         assertThat(jdbc.queryForObject("SELECT used_count FROM coupons WHERE code = 'LASTONE'", Integer.class))
                 .isZero();

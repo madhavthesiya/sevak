@@ -247,6 +247,21 @@ class BookingFlowTest extends IntegrationTest {
     }
 
     @Test
+    void aBookingIsRefusedIfThePriceIsNotTheOneShown() throws Exception {
+        jdbc.update("INSERT INTO coupons (code, discount_type, discount_value, usage_limit, valid_from, valid_to)"
+                + " VALUES ('TENOFF', 'flat', 10, 5, CURRENT_DATE, CURRENT_DATE + 30)");
+        book(1, body(TUESDAY_10AM, FAN_ITEM, ",\"expectedTotal\":200,\"couponCode\":\"TENOFF\""))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:sevak:error:price-changed"))
+                .andExpect(jsonPath("$.detail").value("The price has changed. It is now ₹190.00"));
+
+        // 200 and 200.00 are the same price.
+        book(1, body(TUESDAY_10AM, FAN_ITEM, ",\"expectedTotal\":200"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.totalAmount").value(200.0));
+    }
+
+    @Test
     void theWholeJourneyWorks() throws Exception {
         int id = createBooking(TUESDAY_10AM);
 
@@ -387,6 +402,41 @@ class BookingFlowTest extends IntegrationTest {
                         customer(1),
                         "{\"rating\":5,\"serviceReviews\":[{\"serviceId\":9,\"rating\":5}]}")
                 .andExpect(status().isUnprocessableContent());
+    }
+
+    private ResultActions complain(String subject, String key) throws Exception {
+        return mvc.perform(post("/api/v1/bookings/1/complaints")
+                .header(AUTH, customer(1))
+                .header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"subject\":\"" + subject + "\"}"));
+    }
+
+    @Test
+    void aComplaintSentTwiceIsFiledOnce() throws Exception {
+        String first = complain("Late", "abc").andReturn().getResponse().getContentAsString();
+        int id = JsonPath.read(first, "$.complaintId");
+
+        complain("Late", "abc").andExpect(jsonPath("$.complaintId").value(id));
+        complain("Rude", "abc")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:sevak:error:idempotency-conflict"));
+        assertThat(jdbc.queryForObject(
+                        "SELECT COUNT(*) FROM complaints WHERE subject IN ('Late', 'Rude')", Integer.class))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void oneKeyCannotBeUsedForABookingAndAComplaint() throws Exception {
+        complain("Late", "abc").andExpect(status().isCreated());
+
+        mvc.perform(post("/api/v1/bookings")
+                        .header(AUTH, customer(1))
+                        .header("Idempotency-Key", "abc")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body(TUESDAY_10AM, FAN_ITEM, "")))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.type").value("urn:sevak:error:idempotency-conflict"));
     }
 
     @Test

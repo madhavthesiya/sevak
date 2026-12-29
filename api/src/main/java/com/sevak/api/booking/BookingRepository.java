@@ -78,7 +78,7 @@ public class BookingRepository {
 
     public IdempotencyRecord findIdempotencyKey(int userId, String key) {
         return jdbc.sql("""
-                        SELECT request_hash, booking_id FROM idempotency_keys
+                        SELECT request_hash, booking_id, complaint_id FROM idempotency_keys
                         WHERE user_id = :user AND idempotency_key = :key
                         """)
                 .param("user", userId)
@@ -93,6 +93,17 @@ public class BookingRepository {
                         WHERE user_id = :user AND idempotency_key = :key
                         """)
                 .param("booking", bookingId)
+                .param("user", userId)
+                .param("key", key)
+                .update();
+    }
+
+    public void attachComplaintToKey(int userId, String key, int complaintId) {
+        jdbc.sql("""
+                        UPDATE idempotency_keys SET complaint_id = :complaint
+                        WHERE user_id = :user AND idempotency_key = :key
+                        """)
+                .param("complaint", complaintId)
                 .param("user", userId)
                 .param("key", key)
                 .update();

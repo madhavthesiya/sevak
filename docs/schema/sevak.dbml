@@ -346,9 +346,14 @@ Table idempotency_keys [headercolor: #C2410C] {
   request_hash varchar(64) [not null]
   booking_id int
   created_at timestamptz [not null, default: `now()`]
+  complaint_id int
   indexes {
     (user_id, idempotency_key) [pk]
+    (complaint_id) [name: 'idx_idempotency_complaint', note: 'where complaint_id IS NOT NULL']
   }
+  Note: '''
+  CHECK chk_key_one_result: (booking_id IS NULL) OR (complaint_id IS NULL)
+  '''
 }
 
 Table payments [headercolor: #C2410C] {
@@ -517,6 +522,7 @@ Ref coupon_redemptions_booking_id_fkey: coupon_redemptions.booking_id > bookings
 Ref coupon_redemptions_coupon_id_fkey: coupon_redemptions.coupon_id > coupons.coupon_id [delete: cascade]
 Ref coupon_redemptions_customer_id_fkey: coupon_redemptions.customer_id > customers.customer_id [delete: cascade]
 Ref idempotency_keys_booking_id_fkey: idempotency_keys.booking_id > bookings.booking_id [delete: cascade]
+Ref idempotency_keys_complaint_id_fkey: idempotency_keys.complaint_id > complaints.complaint_id [delete: cascade]
 Ref idempotency_keys_user_id_fkey: idempotency_keys.user_id > users.user_id [delete: cascade]
 Ref payments_booking_id_fkey: payments.booking_id > bookings.booking_id
 Ref refunds_payment_id_fkey: refunds.payment_id > payments.payment_id
