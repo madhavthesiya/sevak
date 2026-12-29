@@ -1,13 +1,14 @@
 // Production smoke test: checks a deployed SEVAK API (and optionally the web app) end to end.
 //
-//   node scripts/smoke-test.mjs https://<api-host> [https://<web-host>]
+//   node scripts/smoke-test.mjs https://<api-host> [https://<web-host> [https://<agent-host>]]
 //
 // It creates one real booking with the demo accounts and takes it from request to review, so run it
-// on the demo deployment only. The nightly demo reset removes it. Needs Node 18 or later (built-in fetch).
+// on the demo deployment only. The nightly demo reset removes it. With an agent address it also asks the support
+// agent one question, which uses a little of the AI service's daily quota. Needs Node 18 or later (built-in fetch).
 
-const [api, web] = process.argv.slice(2).map((url) => url?.replace(/\/+$/, ""));
+const [api, web, agent] = process.argv.slice(2).map((url) => url?.replace(/\/+$/, ""));
 if (!api) {
-  console.error("Usage: node scripts/smoke-test.mjs <api-url> [web-url]");
+  console.error("Usage: node scripts/smoke-test.mjs <api-url> [web-url [agent-url]]");
   process.exit(2);
 }
 
@@ -26,12 +27,12 @@ async function check(name, fn) {
   }
 }
 
-async function call(method, path, { token, body, origin } = {}) {
+async function call(method, path, { token, body, origin, base = api } = {}) {
   const headers = { Accept: "application/json" };
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (origin) headers.Origin = origin;
-  const response = await fetch(api + path, {
+  const response = await fetch(base + path, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -196,6 +197,39 @@ if (web) {
     const response = await fetch(web + "/providers/1");
     const html = await response.text();
     if (response.status !== 200 || !html.includes('id="root"')) throw new Error(`HTTP ${response.status}`);
+  });
+}
+
+if (agent) {
+  const nobodysChat = "00000000-0000-4000-8000-000000000000";
+  await check("Agent: health, including its database", async () => {
+    const json = expectStatus(await call("GET", "/health", { base: agent }), 200);
+    return json.status;
+  });
+  await check("Agent: refuses a visitor who isn't logged in", async () => {
+    expectStatus(await call("POST", "/chat", { base: agent, body: { message: "Hello" } }), 401);
+  });
+  await check("Agent: is for customers only", async () => {
+    expectStatus(await call("POST", "/chat", { base: agent, token: provider, body: { message: "Hello" } }), 403);
+  });
+  await check("Agent: an unknown chat is a 404", async () => {
+    expectStatus(await call("GET", `/conversations/${nobodysChat}`, { base: agent, token: customer }), 404);
+  });
+  await check("Agent: only the web app may call it from a browser", async () => {
+    const ask = (origin) =>
+      fetch(agent + "/chat", {
+        method: "OPTIONS",
+        headers: { Origin: origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization" },
+      }).then((response) => response.headers.get("access-control-allow-origin"));
+    if ((await ask(web)) !== web) throw new Error("the web app's address isn't allowed");
+    if (await ask("https://example.com")) throw new Error("another address is allowed");
+  });
+  await check("Agent: answers a question from the customer's data", async () => {
+    const body = { message: "What is the status of my latest booking?" };
+    const chat = expectStatus(await call("POST", "/chat", { base: agent, token: customer, body }), 200);
+    const answer = chat.messages.at(-1);
+    if (answer.from !== "assistant" || !answer.text) throw new Error("no answer");
+    return answer.text.slice(0, 80).replace(/\s+/g, " ");
   });
 }
 

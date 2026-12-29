@@ -29,8 +29,12 @@ Short records of the decisions that shape SEVAK. Each has four parts: the contex
 | [0007](0007-jwt-authentication.md) | Stateless JWT login with one 24-hour token | Simple for a separate frontend; refresh tokens are future work |
 | [0008](0008-row-level-security.md) | Row-level security | Requests run as `sevak_app` under policies on 17 tables, so a bug in Java can't show one user another user's rows |
 | [0009](0009-move-a-booking-in-place.md) | Move a booking in place | Cancel and rebook can lose the slot and changes the price; one function changes only the time |
+| [0010](0010-the-agent-proposes-code-executes.md) | The support agent proposes, code executes | The model can only show a card; the customer's button runs the saved request |
+| [0011](0011-a-separate-agent-service.md) | The agent is a separate service | It calls the API with the customer's own login and has no rights on SEVAK's tables |
+| [0012](0012-a-hand-written-agent-loop.md) | A hand-written agent loop | The loop is small; the safe pause in the middle is what needs care |
+| [0013](0013-a-timeout-is-not-a-failure.md) | A timeout is not a failure | "Unknown" is a state of its own, settled with the same key instead of guessed |
 
 > [!TIP]
 > Start with [0002](0002-enforce-business-rules-in-the-database.md), which the others build on, then [0008](0008-row-level-security.md), the most involved.
 
-All nine are accepted and in force.
+All thirteen are accepted and in force.

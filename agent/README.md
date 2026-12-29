@@ -1,6 +1,6 @@
 # SEVAK support agent
 
-A chat assistant for logged-in customers. It answers questions about their bookings, prices, free times and SEVAK's rules.
+A chat assistant for logged-in customers. It answers questions about their bookings, prices, free times and SEVAK's rules, and prepares changes: move, cancel, book or complain. It can't make a change itself. The customer sees a card with the details, and only its button does it.
 
 It is a separate Python service. It has no rights on SEVAK's tables: it reads bookings through the same API as the web app, with the customer's own login token, so the API's rules and row-level security apply to it like to anyone else. Its own chats live in the `agent` schema ([V16](../api/src/main/resources/db/migration/V16__agent_schema.sql)).
 
@@ -10,11 +10,15 @@ It is a separate Python service. It has no rights on SEVAK's tables: it reads bo
 | `sevak_agent/chat.py` | One message: limits, the loop, saving the reply |
 | `sevak_agent/loop.py` | Ask the model, run its tools, repeat; at most 8 tool calls and 60 seconds |
 | `sevak_agent/tools.py` | What the model can look up |
+| `sevak_agent/proposals.py` | What it can propose, and the card for each |
+| `sevak_agent/actions.py` | Runs a confirmed proposal once, whatever goes wrong |
 | `sevak_agent/prompt.py` | What the model is told |
 | `sevak_agent/model.py` | Groq and Gemini behind one interface |
 | `sevak_agent/sevak.py` | Calls to the SEVAK API |
 | `sevak_agent/store.py` | The agent's own tables |
-| `evals/` | The 100 test cases and how they are run |
+| `evals/` | The 100 test cases, and the runner that grades them from the database |
+
+Why it is built this way: [the agent proposes, code executes](../docs/adr/0010-the-agent-proposes-code-executes.md), [a separate service](../docs/adr/0011-a-separate-agent-service.md), [a hand-written loop](../docs/adr/0012-a-hand-written-agent-loop.md), [a timeout is not a failure](../docs/adr/0013-a-timeout-is-not-a-failure.md).
 
 ## Run it
 

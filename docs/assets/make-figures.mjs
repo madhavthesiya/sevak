@@ -123,13 +123,19 @@ function arrow(t, x1, y1, x2, y2, label, sub, { dashed = false, color } = {}) {
 }
 
 function architecture(t) {
-  const w = 880, h = 372;
+  const w = 880, h = 432;
   let s = "";
   s += box(t, 0, 20, 190, 150, "Web app", "React · Vercel", ["Generated API types", "“Show the SQL” drawer", "One-click demo logins"]);
   s += box(t, 300, 20, 250, 150, "API", "Spring Boot · Render", ["Rate limit → JWT → services", "Hand-written SQL (JdbcClient)", "Each transaction sets the caller"]);
-  s += box(t, 660, 20, 220, 310, "PostgreSQL", "Supabase · Singapore", ["Row-level security, 17 tables", "Exclusion constraint", "Status rules as data", "Deferred subtotal check", "Materialized views", "SECURITY DEFINER windows"], { accent: true });
+  s += box(t, 660, 20, 220, 370, "PostgreSQL", "Supabase · Singapore", ["Row-level security, 17 tables", "Exclusion constraint", "Status rules as data", "Deferred subtotal check", "Materialized views", "SECURITY DEFINER windows", "A separate schema for chats"], { accent: true });
   s += box(t, 300, 220, 250, 110, "Owner work", "Flyway and two jobs", ["Migrations, demo reset", "Refresh the stored summaries"]);
+  s += box(t, 0, 220, 190, 170, "Support agent", "Python · Vercel", ["Proposes, never changes", "Runs confirmed cards", "AI model: Gemini or Groq", "Its own database role"]);
   s += arrow(t, 192, 95, 297, 95, "HTTPS + JWT", "");
+  s += arrow(t, 95, 172, 95, 217, "", "");
+  s += text(105, 199, "the same JWT", { size: 11.5, fill: t.text, weight: 600 });
+  s += arrow(t, 192, 250, 317, 173, "", "");
+  s += text(196, 188, "as the customer", { size: 11, fill: t.muted });
+  s += arrow(t, 192, 365, 657, 365, "as sevak_agent", "sees only its own chats, never a booking", { color: t.accent });
   s += arrow(t, 552, 95, 657, 95, "as sevak_app", "under the policies", { color: t.accent });
   s += arrow(t, 552, 275, 657, 275, "as the owner", "BYPASSRLS", { dashed: true });
   s += text(0, h - 8, "The API refuses to start if its role, its login or the tables' owner would break row-level security.", { size: 11, fill: t.muted });
