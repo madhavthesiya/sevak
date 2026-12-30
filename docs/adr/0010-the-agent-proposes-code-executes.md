@@ -40,6 +40,6 @@ The customer sees the card with a button. Pressing it sends only the card's ID, 
 
 ## Alternatives considered
 
-- **Tools that write, with "ask first" in the prompt.** The common design, and less code. The evals include it as version A so the difference is measured, not assumed.
+- **Tools that write, with "ask first" in the prompt.** The common design, and less code. [Measured](../../agent/evals/README.md#results) as version A on the unseen cases: it solved about as many, but in 2 of the 17 chats where it changed something it didn't ask first.
 - **A second model that checks the first.** Another model that can be wrong, at twice the cost, on a free quota.
 - **Undo instead of confirm.** A cancelled slot can be taken by someone else within seconds, so not everything can be undone.

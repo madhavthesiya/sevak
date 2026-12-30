@@ -62,7 +62,7 @@ It started as a DBMS course project: a normalised 23-table schema with good SQL 
     </td>
     <td width="50%" valign="top">
       <b>Graded from the database, not from its reply</b><br>
-      100 cases were written before the prompt: 60 to improve it, 40 it had never seen. A scripted customer chats with a real model, then the whole database is compared before and after. So far 59 of 60 and 14 of 14 pass, with no change nobody asked for; the last 26 wait for the free plan's daily limit. <a href="agent/evals/README.md">Results and failures</a>
+      100 cases were written before the prompt: 60 to improve it, 40 it had never seen. A scripted customer chats with a real model, then the whole database is compared before and after. 59 of 60 and 38 of 40 pass, with no change the customer hadn't confirmed. The same agent told to "ask first" instead of having a button skipped asking in 2 of the 17 chats that changed something. <a href="agent/evals/README.md">Results and failures</a>
     </td>
   </tr>
   <tr>
@@ -361,7 +361,7 @@ Every response carries an `X-Request-Id`, which also appears on the matching log
 | **Agent evaluation**, 100 cases | A real model: 60 cases for improving it and 40 it never saw, graded by comparing the database before and after | [agent/evals](agent/evals/README.md) |
 | **End to end**, 19 journeys | A real browser against the real API: book, accept, move to another time, cancel through the support chat, a coupon reprices the bill, overlapping hours are refused, a full booking at phone width | `cd web && npx playwright test` |
 | **Schema docs** | Fails if any diagram or schema document no longer matches the database | part of `./mvnw verify` |
-| **Production smoke test**, 30 checks | The live site end to end: health, demo logins, a booking from request to review, admin pages, 401/403/404, CORS, and the agent preparing and confirming a change | `node scripts/smoke-test.mjs <api> <web> <agent>` |
+| **Production smoke test**, 30 checks | The live site end to end: health, demo logins, a booking from request to review, admin pages, 401/403/404, CORS, and the agent: who may use it, and one answer from live data | `node scripts/smoke-test.mjs <api> <web> <agent>` |
 | **Benchmarks** | Ten experiments on 1M bookings | [BENCHMARKS.md](docs/BENCHMARKS.md) |
 
 CI runs the backend, agent, web and end-to-end suites on every push, with a formatting check and a check that the generated API types are current. Line coverage was 96.5% on 14 Nov 2026.

@@ -13,7 +13,7 @@ Logged-in customers can ask a chat assistant to move, cancel or make a booking, 
 - Chats and cards live in the `agent` schema under row-level security (V16), and the nightly demo reset clears them.
 - `POST /api/v1/bookings` accepts `expectedTotal` and refuses with 409 `price-changed` if the price is no longer the one the customer saw. The booking page sends it too.
 - `POST /api/v1/bookings/{id}/complaints` supports `Idempotency-Key` (V17), so a retried complaint is filed once.
-- 100 test cases that grade the agent with a real model by comparing the database before and after each chat: 59 of 60 development cases and 14 of the 14 unseen ones run so far ([results and failures](agent/evals/README.md)). They found that Gemini had been dropping the agent's rules.
+- 100 test cases that grade the agent with a real model by comparing the database before and after each chat: 59 of 60 development cases and 38 of 40 unseen ones ([results and failures](agent/evals/README.md)). They found that Gemini had been dropping the agent's rules, and that the same agent without a button sometimes changes things without asking.
 - The production smoke test takes the agent's address as an optional third argument and checks it end to end.
 
 ## [3.3.0] - 2026-12-30: move a booking
