@@ -1,6 +1,6 @@
 # SEVAK support agent
 
-A chat assistant for logged-in customers. It answers questions about their bookings, prices, free times and SEVAK's rules, and prepares changes: move, cancel, book or complain. It can't make a change itself. The customer sees a card with the details, and only its button does it.
+A chat assistant for logged-in customers. It answers questions about their bookings, prices, free times and SEVAK's rules, and prepares changes: move, cancel, book or complain. It can't make a change itself. The customer sees a card with the details, and only its button does it. [Watch it in 81 seconds](https://youtu.be/zWvF3fI9-Wg).
 
 It is a separate Python service. It has no rights on SEVAK's tables: it reads bookings through the same API as the web app, with the customer's own login token, so the API's rules and row-level security apply to it like to anyone else. Its own chats live in the `agent` schema ([V16](../api/src/main/resources/db/migration/V16__agent_schema.sql)).
 

@@ -43,6 +43,11 @@
 
 It started as a DBMS course project: a normalised 23-table schema with good SQL and no safety net. Auditing it like a production system found revenue counted twice, seed data that contradicted itself, no login and a dead demo. It was rebuilt in ten phases: the database now refuses double bookings, illegal status changes and drifting totals, keeps each user's rows private, and was benchmarked on a million bookings.
 
+<p align="center">
+  <a href="https://youtu.be/zWvF3fI9-Wg"><img alt="In Hinglish, a customer asks the AI agent to move a booking to 3 pm. It shows a card with the old and new time, and nothing changes until the button is pressed. A double-click moves the booking once." src="docs/demo/support-agent.gif" width="100%"></a><br>
+  <a href="https://youtu.be/zWvF3fI9-Wg"><b>▶ Watch how the AI agent is kept from acting without asking (81 seconds)</b></a>
+</p>
+
 | Booking with a live price | The AI agent asks, the customer decides |
 |:---:|:---:|
 | ![Booking a job, with the price, coupon and duration worked out live](docs/images/booking.png) | ![The support chat: a request in Hinglish to move a booking to 3 pm, and a card with the old and new time and a Move booking button](docs/images/support-agent.png) |
